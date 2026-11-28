@@ -309,13 +309,16 @@ async function wcStart(){
   const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H},
     audio:acfg?{codec:acfg.codec==='opus'?'opus':'aac',numberOfChannels:2,sampleRate:48000}:undefined,fastStart:'in-memory',firstTimestampBehavior:'offset'});
   const w={muxer,acfg,pcm,W,H,n:0,lastT:-1e9,err:null,stopping:false,t0:0,a0:0,enc:null};
-  w.enc=new VideoEncoder({output:(ch,meta)=>{try{muxer.addVideoChunk(ch,meta);}catch(e){w.err=e;}},error:e=>{w.err=e;}});
+  w.enc=new VideoEncoder({output:(ch,meta)=>{try{
+      if(ch.duration>0)muxer.addVideoChunk(ch,meta);
+      else{const d=new Uint8Array(ch.byteLength);ch.copyTo(d);muxer.addVideoChunkRaw(d,ch.type,ch.timestamp,33333,meta);}
+    }catch(e){w.err=e;}},error:e=>{w.err=e;}});
   w.enc.configure(cfg);w.t0=performance.now();w.a0=au.currentTime||0;wc=w;return true;
 }
 function wcFrame(){const w=wc;if(!w||w.stopping)return;
   if(w.err||c2.width!==w.W||c2.height!==w.H){recStop();return;}
   const ts=(performance.now()-w.t0)*1000;if(ts-w.lastT<30000||w.enc.encodeQueueSize>6)return;
-  try{const vf=new VideoFrame(c2,{timestamp:ts});w.enc.encode(vf,{keyFrame:w.n%60===0});vf.close();w.n++;w.lastT=ts;}catch(e){w.err=e;}}
+  try{const vf=new VideoFrame(c2,{timestamp:ts,duration:33333});w.enc.encode(vf,{keyFrame:w.n%60===0});vf.close();w.n++;w.lastT=ts;}catch(e){w.err=e;}}
 async function wcStop(){const w=wc;w.stopping=true;const dur=(performance.now()-w.t0)/1000;
   try{await w.enc.flush();w.enc.close();}catch(_){}
   if(w.acfg&&w.pcm){let ac=0;try{

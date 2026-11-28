@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Samidare</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
-<meta name="description" content="五月雨をあつめて涼し／早し最上川。雨が谷に集まり、日本海へ出るまでを、全体・岸・舟の三つの場所から見る。">
+<meta name="description" content="五月雨をあつめて涼し／早し最上川。雨が谷に集まり、日本海へ出るまでを、全体・一粒の旅・岸の三つから見る。">
 <meta property="og:title" content="Samidare">
-<meta property="og:description" content="五月雨をあつめて涼し／早し最上川。全体・岸・舟、三つの場所から見る最上川。">
+<meta property="og:description" content="五月雨をあつめて涼し／早し最上川。全体・岸・一粒の旅、三つの見方の最上川。">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://unnameable-lab.github.io/unnameable-lab-samidare/thumb.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -23,12 +23,11 @@
   #cap p{font-size:11.5px;margin:0;opacity:.7;letter-spacing:.08em;line-height:1.7;transition:opacity 2s}
   #ku{position:fixed;top:30%;writing-mode:vertical-rl;font-size:19px;letter-spacing:.32em;white-space:nowrap;
     text-shadow:0 0 10px #000,0 0 4px #000;color:rgba(232,236,242,.82);pointer-events:none}
-  #w0,#w{pointer-events:auto;font:inherit;color:#fff;background:none;border:0;border-right:1px solid rgba(255,255,255,.75);
-    padding:6px 5px 0 7px;margin:4px 0 6px;letter-spacing:.32em;cursor:pointer;transition:color .8s,border-color .8s}
-  #w.h{color:#ffe9c0;border-right-color:#ffe0a8}
-  #w0,#w{color:rgba(232,236,242,.82);border-right-color:rgba(255,255,255,.28)}
-  #w0.on,#w.on{color:#fff;border-right-color:rgba(255,255,255,.85)}
-  #w.on.h{color:#ffe9c0;border-right-color:#ffe0a8}
+  #ku button{pointer-events:auto;font:inherit;background:none;border:0;letter-spacing:.32em;cursor:pointer;transition:color .8s,border-color .8s}
+  #w{color:#fff;border-right:1px solid rgba(255,255,255,.75)!important;padding:6px 5px 0 7px;margin:4px 0 6px}
+  #w.h{color:#ffe9c0;border-right-color:#ffe0a8!important}
+  #w2{color:rgba(232,236,242,.82);padding:0;margin:0}
+  #w2.on{color:#fff}
   #bar{position:fixed;bottom:18px;display:flex;gap:8px}
   #bar button{font:inherit;font-size:13px;letter-spacing:.18em;color:rgba(232,236,242,.8);
     background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:9px 16px;cursor:pointer}
@@ -39,14 +38,14 @@
     font-size:18px;display:none;cursor:pointer}
   body.im #cap,body.im #bar{display:none}
   body.im #ex{display:block}
-  body.rc #ku,body.rc #w,body.rc #w0{color:transparent;text-shadow:none;border-right-color:transparent}
+  body.rc #ku,body.rc #ku button{color:transparent;text-shadow:none}
 </style>
 </head>
 <body>
 <canvas id="c2"></canvas>
 <div id="cap"><h1>Samidare</h1>
-<p id="hint">「あつめて」で全体、「涼し」で岸、「早し」で舟。<br>指やマウスで画面をなぞると、なぞった所に雨が降る。</p></div>
-<div id="ku">五月雨を<button id="w0" class="on" aria-label="全体を見る">あつめて</button><button id="w" aria-label="岸（涼し）と舟（早し）を切り替える">涼し</button>最上川</div>
+<p id="hint">「涼し」に触れると「早し」に変わる。「最上川」に触れると岸に立つ。<br>指やマウスで画面をなぞると、なぞった所に雨が降る。</p></div>
+<div id="ku">五月雨をあつめて<button id="w" aria-label="涼し（全体）と早し（一粒の旅）を切り替える">涼し</button><button id="w2" aria-label="最上川：大石田の岸から見る">最上川</button></div>
 <div id="bar"><button id="mu" aria-pressed="false">♪ 音</button><button id="rec" hidden>● 録画</button><button id="im">没入</button></div>
 <div id="cr">標高：国土地理院 標高タイルを加工</div>
 <button id="ex" aria-label="没入をやめる">×</button>
@@ -133,6 +132,8 @@ function buildM(D){
         const d=s*CELL,e=(H0[y*GW+x]-h0-d*d/14.6e6)/d;if(e>m3)m3=e;if(s<115&&e>m2)m2=e;if(s<34&&e>m1)m1=e;}
       pan[0][k]=m1;pan[1][k]=m2;pan[2][k]=m3;}
     for(const p of pan){let a=p[0];for(let k=1;k<NC-1;k++){const b=p[k];p[k]=(a+2*b+p[k+1])/4;a=b;}}}
+  const names=[['大石田',oi,3,-4],['本合海',route[0],-3,4],['古口',route[Math.round(.375*(route.length-1))],3,4],['仙人堂',route[Math.round(.58*(route.length-1))],-3,-4],
+    ['白糸の滝',route[Math.round(.86*(route.length-1))],3,5],['清川',route[route.length-1],3,-4],['酒田',outlet,4,5]];
   const bk=[];for(let i=0;i<170;i++)bk.push({x:Math.random(),z:Math.random(),r:Math.random()});
   const mk=(w,h)=>{const o=document.createElement('canvas');o.width=w;o.height=h;const x=o.getContext('2d');return [o,x,x.createImageData(w,h)];};
   const gw=Math.ceil(GW/4),gh=Math.ceil(GH/4);
@@ -140,12 +141,14 @@ function buildM(D){
   const NP=12000,pc=new Int32Array(NP).fill(-1),pf=new Float32Array(NP);
   M={GW,GH,N,gw,gh,down,vel,rv,sea,wide,col,dep,base,off,octx,img,goff,gctx,gimg,glow:new Float32Array(gw*gh),
      trail:new Float32Array(N),pc,pf,NP,pi:0,seaA,seaP,NS:4000,si:0,sx:new Float32Array(4000),sy:new Float32Array(4000),svx:new Float32Array(4000),svy:new Float32Array(4000),sl:new Float32Array(4000),
-     K,gxh,gyh,elv,lt:{t0:-9,x:0,y:0,next:5},acc,on,len,inB,outlet,route,rv0,bs:(route.length-1)/(16*60),mem:new Float32Array(N),flow:0,thunder:null,SN:0,snow:new Float32Array(N),wx:{se:1,vF:-9,tcx:-1,tcy:-1},qO:0,oi,pan,NC,FOV,bk};
+     K,gxh,gyh,elv,lt:{t0:-9,x:0,y:0,next:5},acc,on,len,inB,outlet,route,rv0,bs:(route.length-1)/(16*60),mem:new Float32Array(N),flow:0,thunder:null,SN:0,snow:new Float32Array(N),wx:{se:1,vF:-9,tcx:-1,tcy:-1},qO:0,oi,pan,NC,FOV,bk,names};
 }
 function spawnM(c){if(c<0||c>=M.N||M.sea[c])return;M.pc[M.pi]=c;M.pf[M.pi]=0;M.pi=(M.pi+1)%M.NP;M.trail[c]+=M.dep[c]*.55;}
 let mode=0,mB=0,bB=0;                  // 0 = あつめて（全体）, 1 = 早し（舟）, 2 = 涼し（岸）
-const boat={c:-1,s:0,wait:0,x:0,y:0,tx:0,ty:0};
-function newBoat(){boat.s=0;boat.wait=0;boat.c=M.route[0];}
+const boat={c:-1,f:0,wait:0,x:0,y:0,tx:0,ty:0};
+// 早し：最上川の流域のどこか遠い斜面に落ちた一粒に乗る
+function newBoat(){let best=-1,bl=-1;for(let k=0;k<60&&(k<14||best<0);k++){const c=(Math.random()*M.N)|0;if(!M.inB[c])continue;if(M.len[c]>bl){bl=M.len[c];best=c;}}
+  boat.c=best<0?M.route[0]:best;boat.f=0;boat.wait=0;}
 function view(){
   const e=mB*mB*(3-2*mB),Z=1+3.6*e,rw=M.GW/Z,rh=M.GH/Z;
   let cx=M.GW/2+(boat.x-M.GW/2)*e,cy=M.GH/2+(boat.y-M.GH/2)*e;
@@ -193,16 +196,15 @@ function drawM(t,dt){
     const xi=Math.round(sx[k]),yi=Math.round(sy[k]);if(xi<0||yi<0||xi>=GW||yi>=GH){sl[k]=0;continue;}
     const c=yi*GW+xi;if(!sea[c]){sx[k]-=1.5;continue;}
     trail[c]+=.3*Math.min(1,sl[k]/4);}
-  // 舟：芭蕉が下った本合海から清川まで
-  if(mode===1||mB>0){const Rt=M.route,L=Rt.length-1;
-    if(boat.c<0){newBoat();boat.x=Rt[0]%GW+.5;boat.y=((Rt[0]/GW)|0)+.5;}
+  // 一粒の雨に乗って、斜面から河口まで。速さは水そのもの
+  if(mode===1||mB>0){
+    if(boat.c<0){newBoat();boat.x=boat.c%GW+.5;boat.y=((boat.c/GW)|0)+.5;}
     if(boat.wait>0){boat.wait-=dt;if(boat.wait<=0)newBoat();}
-    else{const i0=Math.min(L-1,boat.s|0);boat.s+=M.bs*st*Math.max(.5,Math.min(1.8,vel[Rt[i0]]/M.rv0));
-      const i1=Math.min(L,boat.s|0);for(let k=i0+1;k<=i1;k++)trail[Rt[k]]+=1.2;
-      if(boat.s>=L){boat.s=L;boat.wait=3;}}
-    const i=Math.min(L-1,boat.s|0),f=Math.min(1,boat.s-i),a=Rt[i],b=Rt[i+1];
-    const ax=a%GW+.5,ay=((a/GW)|0)+.5,bx=b%GW+.5,by=((b/GW)|0)+.5;
-    boat.tx=ax+(bx-ax)*f;boat.ty=ay+(by-ay)*f;const k=1-Math.pow(.9,st);boat.x+=(boat.tx-boat.x)*k;boat.y+=(boat.ty-boat.y)*k;
+    else{boat.f+=vel[boat.c]*st;
+      while(boat.f>=1){boat.f-=1;const n=down[boat.c];if(n<0){boat.wait=2.5;boat.f=0;break;}boat.c=n;if(sea[n]){boat.wait=2.5;boat.f=0;break;}trail[n]+=1.2;}}
+    const c=boat.c,n=down[c];let tx=c%GW+.5,ty=((c/GW)|0)+.5;
+    if(n>=0&&boat.wait<=0){tx+=(n%GW-c%GW)*boat.f;ty+=(((n/GW)|0)-((c/GW)|0))*boat.f;}
+    boat.tx=tx;boat.ty=ty;const k=1-Math.pow(.9,st);boat.x+=(tx-boat.x)*k;boat.y+=(ty-boat.y)*k;
   }else boat.c=-1;
   // 雷：一瞬だけ、落ちた所を光源にして山が見える
   if(se===3&&t>lt.next)lt.next=t+4;
@@ -238,10 +240,10 @@ function drawM(t,dt){
   const W=c2.width,Hh=c2.height,ctx=c2.getContext('2d'),[rx,ry,rw,rh]=view(),sc=W/rw;
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
-  if(mB>.5&&!LQ){ctx.fillStyle='#000';ctx.fillRect(0,0,W,Hh);ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(1-.74*mB)/4;const o=.55*W/rw;
+  if(mB>.5&&!LQ){ctx.fillStyle='#000';ctx.fillRect(0,0,W,Hh);ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1/4;const o=.55*W/rw;
     ctx.drawImage(M.off,rx,ry,rw,rh,-o,-o,W,Hh);ctx.drawImage(M.off,rx,ry,rw,rh,o,-o,W,Hh);ctx.drawImage(M.off,rx,ry,rw,rh,-o,o,W,Hh);ctx.drawImage(M.off,rx,ry,rw,rh,o,o,W,Hh);}
-  else{if(mB>0){ctx.fillStyle='#000';ctx.fillRect(0,0,W,Hh);ctx.globalAlpha=1-(LQ?.74:.4)*mB;}ctx.drawImage(M.off,rx,ry,rw,rh,0,0,W,Hh);}
-  ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.75*(1-.72*mB);ctx.drawImage(M.goff,rx/4,ry/4,rw/4,rh/4,0,0,W,Hh);
+  else{if(mB>0){ctx.fillStyle='#000';ctx.fillRect(0,0,W,Hh);ctx.globalAlpha=1;}ctx.drawImage(M.off,rx,ry,rw,rh,0,0,W,Hh);}
+  ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.75;ctx.drawImage(M.goff,rx/4,ry/4,rw/4,rh/4,0,0,W,Hh);
   if(vF>-1&&mB<.98){const gy=(vF*GH-ry)/rh*Hh,hb=.16*Hh*GH/rh,gg=ctx.createLinearGradient(0,gy-hb,0,gy+hb);
     gg.addColorStop(0,'rgba(150,170,205,0)');gg.addColorStop(.5,'rgba(150,170,205,'+(.10*(1-mB)).toFixed(3)+')');gg.addColorStop(1,'rgba(150,170,205,0)');
     ctx.globalAlpha=1;ctx.fillStyle=gg;ctx.fillRect(0,gy-hb,W,2*hb);}
@@ -251,25 +253,12 @@ function drawM(t,dt){
   {ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.font=Math.round(W*.032)+'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
     ctx.textAlign='right';ctx.textBaseline='alphabetic';ctx.fillStyle='rgba(232,236,242,.42)';ctx.fillText(['雪解','梅雨','野分','雪'][se],W*.955,Hh-W*.085);}
   if(mB>.05){
-    // 拡大時は格子の絵をぼかしの下地にして、流れの筋を線で描き直す
-    {const xa=Math.max(0,Math.floor(rx)-1),xb=Math.min(GW-1,Math.ceil(rx+rw)+1),ya=Math.max(0,Math.floor(ry)-1),yb=Math.min(GH-1,Math.ceil(ry+rh)+1);
-      const P=[];for(let b=0;b<10;b++)P.push(new Path2D());
-      for(let y=ya;y<=yb;y++)for(let x=xa,i=y*GW+xa;x<=xb;x++,i++){const tr=trail[i];if(tr<.06||M.acc[i]<6)continue;const n=down[i];if(n<0)continue;
-        if(!wide[i]&&M.rv[i]<.3&&(wide[i-1]||wide[i+1]||wide[i-GW]||wide[i+GW]))continue;
-        const b=(tr<.15?0:tr<.35?1:tr<.7?2:tr<1.1?3:4)+(wide[i]?5:0),p=P[b];
-        p.moveTo((x+.5-rx)*sc,(y+.5-ry)*sc);p.lineTo((n%GW+.5-rx)*sc,(((n/GW)|0)+.5-ry)*sc);}
-      ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1;ctx.lineCap='round';ctx.lineJoin='round';
-      const A=[.10,.2,.36,.6,.9];
-      for(let b=0;b<10;b++){const k=b%5;
-        if(b<5){ctx.strokeStyle='rgba(215,236,255,'+(A[k]*mB).toFixed(3)+')';ctx.lineWidth=sc*(.34+.07*k);}
-        else{ctx.strokeStyle='rgba(70,130,235,'+((.16+.1*k)*mB).toFixed(3)+')';ctx.lineWidth=sc*2.3;} // 本流は白く飛ばさず、青い帯にする
-        ctx.stroke(P[b]);}}
     if(!LQ){const q=[new Path2D(),new Path2D()],r=sc*1.5;
       for(let k=0;k<NS;k++){if(sl[k]<=0)continue;const x=(sx[k]+.5-rx)*sc,y=(sy[k]+.5-ry)*sc;if(x<-r||y<-r||x>W+r||y>Hh+r)continue;
         const p=q[sl[k]>3?1:0];p.moveTo(x+r,y);p.arc(x,y,r,0,6.2832);}
       ctx.fillStyle='rgba(190,235,240,'+(.07*mB).toFixed(3)+')';ctx.fill(q[0]);ctx.fillStyle='rgba(205,240,245,'+(.14*mB).toFixed(3)+')';ctx.fill(q[1]);}
     // 舟から見ると、粒は線になる
-    ctx.globalAlpha=1;ctx.strokeStyle='rgba(255,250,235,'+(.8*mB).toFixed(3)+')';ctx.lineWidth=Math.max(1,sc*.17);ctx.lineCap='round';ctx.beginPath();
+    ctx.globalAlpha=1;ctx.strokeStyle='rgba(255,250,235,'+(.6*mB).toFixed(3)+')';ctx.lineWidth=Math.max(1,sc*.2);ctx.lineCap='round';ctx.beginPath();
     for(let i=0;i<NP;i++){const c=pc[i];if(c<0)continue;const x=c%GW,y=(c/GW)|0;
       if(x<rx-3||x>rx+rw+3||y<ry-3||y>ry+rh+3)continue;const n=down[c];if(n<0)continue;
       const dx=n%GW-x,dy=((n/GW)|0)-y,px=(x+.5+dx*pf[i]-rx)*sc,py=(y+.5+dy*pf[i]-ry)*sc;
@@ -277,17 +266,14 @@ function drawM(t,dt){
     ctx.stroke();
     {const F='"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif',Rt=M.route;ctx.font=Math.round(W*.034)+'px '+F;ctx.textAlign='left';ctx.textBaseline='middle';
       ctx.fillStyle='rgba(255,236,200,'+(.6*mB).toFixed(3)+')';ctx.shadowColor='#000';ctx.shadowBlur=8;
-      // 道中の名（本合海からの川沿いの距離で置いた、おおよその位置。近づくと濃くなる）
-      for(const [nm,fr,dx,dy] of [['本合海',0,-3,4],['古口',.375,3,4],['仙人堂',.58,-3,-4],['白糸の滝',.86,3,5],['清川',1,3,-4]]){
-        const k=Math.round(fr*(Rt.length-1)),c=Rt[k],near=Math.max(0,1-Math.abs(k-boat.s)/14);
-        ctx.fillStyle='rgba(255,236,200,'+((.28+.6*near)*mB).toFixed(3)+')';ctx.textAlign=dx<0?'right':'left';
+      // 通り過ぎる所の名（近づくと出る。古口・仙人堂・白糸の滝は本合海からの川沿いの距離で置いた、おおよその位置）
+      for(const [nm,c,dx,dy] of M.names){const d=Math.hypot(c%GW+.5-boat.tx,((c/GW)|0)+.5-boat.ty),near=Math.max(0,1-d/34);if(near<=0)continue;
+        ctx.fillStyle='rgba(255,236,200,'+(.9*near*mB).toFixed(3)+')';ctx.textAlign=dx<0?'right':'left';
         ctx.fillText(nm,(c%GW+.5-rx)*sc+sc*dx,(((c/GW)|0)+.5-ry)*sc+sc*dy);}
       ctx.shadowBlur=0;}
-    const bx=(boat.tx-rx)*sc,by=(boat.ty-ry)*sc,br=sc*3.6*K,rg=ctx.createRadialGradient(bx,by,0,bx,by,br);
+    const bx=(boat.tx-rx)*sc,by=(boat.ty-ry)*sc,br=sc*2.6*K,rg=ctx.createRadialGradient(bx,by,0,bx,by,br);
     rg.addColorStop(0,'rgba(255,244,214,'+(.95*mB).toFixed(3)+')');rg.addColorStop(.25,'rgba(255,225,170,'+(.45*mB).toFixed(3)+')');rg.addColorStop(1,'rgba(255,210,150,0)');
     ctx.fillStyle=rg;ctx.fillRect(bx-br,by-br,2*br,2*br);
-    ctx.globalCompositeOperation='source-over';ctx.fillStyle='rgba(255,236,196,'+mB.toFixed(3)+')';ctx.beginPath();ctx.arc(bx,by,sc*.62,0,6.2832);ctx.fill();
-    ctx.strokeStyle='rgba(20,14,6,'+(.7*mB).toFixed(3)+')';ctx.lineWidth=Math.max(1,sc*.14);ctx.stroke();
   }
   if(LI>0){const bx=(lx-rx)*sc,by=(ly-ry)*sc,br=sc*9*K,rg=ctx.createRadialGradient(bx,by,0,bx,by,br);
     rg.addColorStop(0,'rgba(235,240,255,'+Math.min(.9,LI*.7).toFixed(3)+')');rg.addColorStop(.15,'rgba(190,205,255,'+Math.min(.5,LI*.3).toFixed(3)+')');rg.addColorStop(1,'rgba(170,190,255,0)');
@@ -346,10 +332,11 @@ function resize(){
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(resize,200);});
 const ptr=e=>{if(e.type==='pointerdown'||e.buttons||e.pointerType==='touch')rainAt(e.clientX,e.clientY);};
 c2.addEventListener('pointerdown',ptr);c2.addEventListener('pointermove',ptr);
-const w0b=document.getElementById('w0');
-function setMode(m){mode=m;wb.textContent=m===1?'早し':'涼し';wb.classList.toggle('h',m===1);wb.classList.toggle('on',m!==0);w0b.classList.toggle('on',m===0);
+const w2b=document.getElementById('w2');
+// 涼し＝全体（元の画面）、早し＝一粒の旅。語は入れ替わる。「最上川」は大石田の岸
+function setMode(m){mode=m;wb.textContent=m===1?'早し':'涼し';wb.classList.toggle('h',m===1);w2b.classList.toggle('on',m===2);
   if(m===1&&M){newBoat();boat.x=boat.c%M.GW+.5;boat.y=((boat.c/M.GW)|0)+.5;}}
-wb.addEventListener('click',()=>setMode(mode===2?1:2));w0b.addEventListener('click',()=>setMode(0));
+wb.addEventListener('click',()=>setMode(mode===1?0:1));w2b.addEventListener('click',()=>setMode(mode===2?0:2));
 const mu=document.getElementById('mu'),au=document.getElementById('au');let muOn=false,muV=0,AC=null,flt=null,thN=null,bus=null,recPCM=null;
 // 音を流れにつなぐ：水が少ないとこもり、流れが増える（舟が速くなる）とひらく。雷には低い音を足す
 function audioGraph(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();const src=AC.createMediaElementSource(au);
@@ -360,7 +347,7 @@ function audioGraph(){if(AC)return;try{AC=new (window.AudioContext||window.webki
     const n=Math.floor(AC.sampleRate*3),b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let v=0;
     for(let i=0;i<n;i++){v=v*.985+(Math.random()*2-1)*.12;d[i]=v;}thN=b;}catch(_){flt=null;}}
 function audioTick(){if(!flt||!M)return;let a;
-  if(mode===1&&boat.c>=0){const c=M.route[Math.min(M.route.length-1,boat.s|0)];a=boat.wait>0?.2:Math.min(1,.25+.75*M.vel[c]/(M.rv0*1.6));}
+  if(mode===1&&boat.c>=0)a=boat.wait>0?.3:Math.min(1,.12+.88*M.vel[boat.c]/(2.4*M.K));
   else if(mode===2)a=Math.min(1,.15+.85*Math.sqrt(M.qO/55));
   else a=Math.min(1,M.flow/.2);
   try{flt.frequency.setTargetAtTime(520*Math.pow(34,a),AC.currentTime,.5);}catch(_){}
@@ -388,7 +375,7 @@ function drawKu(){const ctx=c2.getContext('2d'),s=KU.s,fs=19*s,x=(KU.x+10)*s,y0=
   ctx.save();ctx.font=fs+'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.shadowColor='#000';ctx.shadowBlur=8*s;
   for(let i=0;i<str.length;i++){const inW=i>=a.length&&i<a.length+2;
-    ctx.fillStyle=(inW&&mode!==0)?(mode===1?'#ffe9c0':'#fff'):(i>=4&&i<8&&mode===0)?'#fff':'rgba(232,236,242,.82)';ctx.fillText(str[i],x,y0+i*fs*1.32+(i>=a.length?8*s:0)+(i>=a.length+2?8*s:0));}
+    ctx.fillStyle=inW?(mode===1?'#ffe9c0':'#fff'):(i>=a.length+2&&mode===2)?'#fff':'rgba(232,236,242,.82)';ctx.fillText(str[i],x,y0+i*fs*1.32+(i>=a.length?8*s:0)+(i>=a.length+2?8*s:0));}
   ctx.restore();}
 const REC='● 録画';let wc=null;
 function recUi(on){recOn=on;document.body.classList.toggle('rc',on);rb.classList.toggle('on',on);

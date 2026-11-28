@@ -15,7 +15,9 @@
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#e8ecf2;
     font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;}
-  canvas{position:fixed;top:0;height:100%;display:block;touch-action:none}
+  canvas{position:fixed;display:block;touch-action:none}
+  #cr{position:fixed;bottom:4px;font-size:9px;letter-spacing:.06em;color:rgba(232,236,242,.32);pointer-events:none;text-align:right}
+  body.im #cr{display:none}
   #cap{position:fixed;top:16px;pointer-events:none;text-shadow:0 1px 8px #000;padding:0 18px;box-sizing:border-box}
   #cap h1{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:24px;font-weight:400;margin:0 0 5px;letter-spacing:.05em}
   #cap p{font-size:11.5px;margin:0;opacity:.7;letter-spacing:.08em;line-height:1.7;transition:opacity 2s}
@@ -43,95 +45,91 @@
 <p id="hint">句の一語に触れると、岸と舟が入れ替わる。<br>指やマウスで画面をなぞると、なぞった所に雨が降る。</p></div>
 <div id="ku">五月雨をあつめて<button id="w" aria-label="涼し／早しを切り替える">涼し</button>最上川</div>
 <div id="bar"><button id="mu" aria-pressed="false">♪ 音</button><button id="rec" hidden>● 録画</button><button id="im">没入</button></div>
+<div id="cr">標高：国土地理院 標高タイルを加工</div>
 <button id="ex" aria-label="没入をやめる">×</button>
 <audio id="au" src="music.mp3" loop preload="none"></audio>
 <script src="mp4-muxer.js"></script>
 <script>
 "use strict";
-const KU={x:0,s:1};
+const KU={x:0,s:1,y:0};
 const bar=document.getElementById('bar'),ex=document.getElementById('ex');
 const c2=document.getElementById('c2'),cap=document.getElementById('cap'),ku=document.getElementById('ku'),wb=document.getElementById('w');
-let M=null;
-function hash2(x,y){let n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);}
-function vnj(x,y){const xi=Math.floor(x),yi=Math.floor(y);let fx=x-xi,fy=y-yi;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
-  const a=hash2(xi,yi),b=hash2(xi+1,yi),c=hash2(xi,yi+1),d=hash2(xi+1,yi+1);
-  return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy;}
-function fbmj(x,y){let s=0,a=.5;for(let i=0;i<5;i++){s+=a*vnj(x,y);x=x*2.03+17;y=y*2.03+17;a*=.5;}return s;}
-// 川筋の節点 [u, v, 河床の高さ, 谷の広さ]  源流 → 酒田
-const NODES=[[.56,.97,1.0,.02],[.48,.87,.50,.09],[.36,.79,.44,.07],[.38,.72,.37,.015],[.41,.65,.30,.02],
-  [.52,.60,.26,.10],[.58,.50,.22,.08],[.60,.42,.17,.05],[.55,.31,.13,.08],[.46,.27,.11,.02],
-  [.32,.25,.04,.015],[.16,.21,.02,.12],[0,.19,0,.12]];
-const MOUNTS=[[.30,.42,.35,.10],[.17,.62,.35,.12],[.24,.115,.40,.08],[.80,.67,.30,.09],[.14,.92,.35,.12]];
-const LABELS=[["酒田",.06,.168],["新庄",.63,.30],["山形",.63,.635],["米沢",.52,.895],["月山",.30,.42],
-  ["鳥海山",.25,.115],["蔵王",.80,.67],["最上峡",.39,.228],["朝日",.17,.62]];
-function buildM(){
-  const GW=400,GH=Math.max(280,Math.min(900,Math.round(GW*c2.height/c2.width))),N=GW*GH,asp=GH/GW,K=GW/280;
-  const P=NODES.map(q=>[q[0]*.86+.14,q[1]*asp,q[2],q[3]]),ns=P.length-1;
-  const H=new Float32Array(N),sea=new Uint8Array(N),sd=new Float32Array(N);
-  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){
-    const u=x/GW,v=y/GW,vv=y/GH,i=y*GW+x;
-    const cu=.20-.22*vv+.012*Math.sin(vv*23)+.008*Math.sin(vv*61+1);
-    if(u<cu){sea[i]=1;H[i]=-1;sd[i]=cu-u;continue;}
-    let bd=9,be=0,bw=.05;
-    for(let k=0;k<ns;k++){const ax=P[k][0],ay=P[k][1],bx=P[k+1][0]-ax,by=P[k+1][1]-ay;
-      let t=((u-ax)*bx+(v-ay)*by)/(bx*bx+by*by);t=Math.max(0,Math.min(1,t));
-      const d=Math.hypot(u-ax-bx*t,v-ay-by*t);
-      if(d<bd){bd=d;be=P[k][2]+(P[k+1][2]-P[k][2])*t;bw=P[k][3]+(P[k+1][3]-P[k][3])*t;}}
-    let h=be*.35+1.4*bd*bd/(bd+bw);
-    for(const m of MOUNTS){const du=u-(m[0]*.86+.14),dv=v-m[1]*asp;h+=m[2]*Math.exp(-(du*du+dv*dv)/(m[3]*m[3]));}
-    let rg=(u-.785)/.215;rg=Math.max(0,Math.min(1,rg));h+=.25*rg*rg*(3-2*rg);
-    h+=(fbmj(x*.035/K,y*.035/K)-.5)*.5*(.04+Math.min(bd*2.5,1));
-    H[i]=h;
-  }
-  const Hf=new Float32Array(H);
+let M=null,DEM=null;
+// 地形：国土地理院の標高タイルを 400×723 の格子に均したもの（0=海、それ以外は (値-1)/10 m）
+const GEO={lon0:139.5,lon1:140.7,lat0:37.55,lat1:39.25};
+function mercY(lat){return Math.asinh(Math.tan(lat*Math.PI/180));}
+function buildM(D){
+  const GW=400,GH=(D.length/GW)|0,N=GW*GH,K=GW/280,CELL=104690/GW;
+  const H=new Float64Array(N),H0=new Float32Array(N),sea=new Uint8Array(N),sd=new Float32Array(N);
+  for(let i=0;i<N;i++){if(D[i]===0){sea[i]=1;H[i]=-1;}else{H[i]=(D[i]-1)/10;H0[i]=H[i];}}
+  // 海：岸からの距離
+  {const q=new Int32Array(N);let qh=0,qt=0;sd.fill(-1);
+    for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const i=y*GW+x;if(!sea[i])continue;
+      if((x>0&&!sea[i-1])||(x+1<GW&&!sea[i+1])||(y>0&&!sea[i-GW])||(y+1<GH&&!sea[i+GW])){sd[i]=0;q[qt++]=i;}}
+    while(qh<qt){const c=q[qh++],x=c%GW,y=(c/GW)|0;
+      if(x>0&&sea[c-1]&&sd[c-1]<0){sd[c-1]=sd[c]+1;q[qt++]=c-1;}if(x+1<GW&&sea[c+1]&&sd[c+1]<0){sd[c+1]=sd[c]+1;q[qt++]=c+1;}
+      if(y>0&&sea[c-GW]&&sd[c-GW]<0){sd[c-GW]=sd[c]+1;q[qt++]=c-GW;}if(y+1<GH&&sea[c+GW]&&sd[c+GW]<0){sd[c+GW]=sd[c]+1;q[qt++]=c+GW;}}}
+  // 窪地を埋めながら海と図の縁へ向かう順番を決める
   const down=new Int32Array(N).fill(-2),order=new Int32Array(N);let on=0;
   const heap=new Int32Array(N);let hn=0;
   const push=i=>{let k=hn++;const hi=H[i];while(k>0){const pr=(k-1)>>1,p=heap[pr];if(H[p]<=hi)break;heap[k]=p;k=pr;}heap[k]=i;};
   const pop=()=>{const top=heap[0],last=heap[--hn];if(hn>0){const hl=H[last];let k=0;
     for(;;){let m=2*k+1;if(m>=hn)break;if(m+1<hn&&H[heap[m+1]]<H[heap[m]])m++;if(H[heap[m]]>=hl)break;heap[k]=heap[m];k=m;}heap[k]=last;}return top;};
-  for(let i=0;i<N;i++)if(sea[i]){down[i]=-1;push(i);}
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const i=y*GW+x;if(sea[i]||x===0||y===0||x===GW-1||y===GH-1){down[i]=-1;push(i);}}
   while(hn>0){const c=pop();order[on++]=c;const cx=c%GW,cy=(c/GW)|0;
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;
       const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=GW||y>=GH)continue;const j=y*GW+x;if(down[j]!==-2)continue;
-      down[j]=c;if(H[j]<=H[c])H[j]=H[c]+1e-5;push(j);}}
+      down[j]=c;if(H[j]<=H[c])H[j]=H[c]+1e-3;push(j);}}
+  // 流れる向きは、8方向のうち一番急な下りへ（埋めた順に従わせると斜めの筋が出る）
+  const slope=new Float32Array(N);
+  for(let y=1;y<GH-1;y++)for(let x=1;x<GW-1;x++){const c=y*GW+x;if(sea[c])continue;let bs=0,bn=down[c];
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const n=c+dy*GW+dx,s=(H[c]-H[n])/((dx&&dy)?1.4142:1);if(s>bs){bs=s;bn=n;}}
+    down[c]=bn;slope[c]=bs/CELL;}
   const acc=new Float32Array(N);for(let i=0;i<N;i++)acc[i]=sea[i]?0:1;
   for(let k=on-1;k>=0;k--){const c=order[k];if(down[c]>=0)acc[down[c]]+=acc[c];}
-  const vel=new Float32Array(N),rv=new Float32Array(N),wide=new Uint8Array(N),col=new Float32Array(N*3);
+  // 最上川の流域：海へ出る口のうち、集める面積が最大のもの
+  let outlet=-1,oa=0;for(let c=0;c<N;c++)if(!sea[c]&&down[c]>=0&&sea[down[c]]&&acc[c]>oa){oa=acc[c];outlet=c;}
+  const inB=new Uint8Array(N),len=new Int32Array(N);
+  for(let k=0;k<on;k++){const c=order[k];if(sea[c])continue;const dn=down[c];inB[c]=(c===outlet||(dn>=0&&inB[dn]))?1:0;len[c]=dn>=0?len[dn]+1:0;}
+  const vel=new Float32Array(N),rv=new Float32Array(N),wide=new Uint8Array(N),col=new Float32Array(N*3),dep=new Float32Array(N);
   const lN=Math.log(N);
   for(let c=0;c<N;c++){
     if(sea[c]){vel[c]=1;col[c*3]=150;col[c*3+1]=220;col[c*3+2]=225;continue;}
-    const dn=down[c],diag=(dn%GW!==c%GW)&&(((dn/GW)|0)!==((c/GW)|0));
-    let S=(H[c]-H[dn])/(diag?1.414:1)*K;S=Math.max(1e-4,Math.min(2e-2,S));
+    const S=Math.max(1e-4,Math.min(2e-2,slope[c]));
     vel[c]=K*Math.max(.08,Math.min(2.6,.10*Math.pow(acc[c]/(K*K),.26)*Math.pow(S/1e-3,.3)));
     const la=Math.log(acc[c])/lN;let s=(la-.42)/.5;s=Math.max(0,Math.min(1,s));rv[c]=s*s*(3-2*s);
-    wide[c]=acc[c]>N*.03?1:0;
+    wide[c]=(inB[c]&&acc[c]>N*.03)?1:0;dep[c]=inB[c]?.55:.2;
     let f=(vel[c]/K-.1)/1.6;f=Math.max(0,Math.min(1,f));
     col[c*3]=70+185*f;col[c*3+1]=140+105*f;col[c*3+2]=255-25*f;
   }
   const gxh=new Float32Array(N),gyh=new Float32Array(N),elv=new Float32Array(N);
   const base=new Uint8ClampedArray(N*3),seaA=new Float32Array(N),seaP=new Float32Array(N);
   for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const i=y*GW+x;
-    if(sea[i]){let f=1-Math.min(1,sd[i]/.16);f*=f;base[i*3]=4+9*f;base[i*3+1]=13+34*f;base[i*3+2]=31+38*f;
-      const co=(x+1<GW&&!sea[i+1])||(y>0&&!sea[i-GW])||(y+1<GH&&!sea[i+GW]);
-      seaA[i]=co?24:4+5*f;seaP[i]=(x*.35+y*.22)/K+4*vnj(x*.08/K,y*.08/K);continue;}
-    const hx=Hf[y*GW+Math.max(x-1,0)]-Hf[y*GW+Math.min(x+1,GW-1)];
-    const hy=Hf[Math.max(y-1,0)*GW+x]-Hf[Math.min(y+1,GH-1)*GW+x];
-    gxh[i]=hx;gyh[i]=hy;elv[i]=Math.min(1,Hf[i]*1.1);}
-  const len=new Int32Array(N);for(let k=0;k<on;k++){const c=order[k];len[c]=down[c]>=0?len[down[c]]+1:0;}
+    if(sea[i]){let f=1-Math.min(1,sd[i]/(GW*.16));f*=f;base[i*3]=4+9*f;base[i*3+1]=13+34*f;base[i*3+2]=31+38*f;
+      seaA[i]=sd[i]===0?24:4+5*f;seaP[i]=(x*.35+y*.22)/K+4*Math.sin(x*.031/K)*Math.cos(y*.027/K);continue;}
+    const xl=sea[i-1]||x===0?i:i-1,xr=sea[i+1]||x===GW-1?i:i+1,yu=y===0||sea[i-GW]?i:i-GW,yd=y===GH-1||sea[i+GW]?i:i+GW;
+    gxh[i]=(H0[xl]-H0[xr])/2000;gyh[i]=(H0[yu]-H0[yd])/2000;elv[i]=Math.min(1,H0[i]/1700);}
+  // 芭蕉が舟で下った区間：本合海 → 清川（本流の一番近い所に合わせる）
+  const cellOf=(lat,lon)=>{const x=(lon-GEO.lon0)/(GEO.lon1-GEO.lon0)*GW,y=(mercY(GEO.lat1)-mercY(lat))/(mercY(GEO.lat1)-mercY(GEO.lat0))*GH;
+    let b=-1,ba=-1;for(let dy=-8;dy<=8;dy++)for(let dx=-8;dx<=8;dx++){const X=Math.round(x)+dx,Y=Math.round(y)+dy;if(X<0||Y<0||X>=GW||Y>=GH)continue;
+      const i=Y*GW+X;if(inB[i]&&acc[i]>ba){ba=acc[i];b=i;}}return b;};
+  const p0=cellOf(38.737,140.243),p1=cellOf(38.795,140.03),route=[p0];
+  {let c=p0;const ex=p1%GW,ey=(p1/GW)|0;let bestD=1e9,bestK=0;
+    for(let k=0;k<400&&down[c]>=0&&!sea[down[c]];k++){c=down[c];route.push(c);const d=Math.hypot(c%GW-ex,((c/GW)|0)-ey);if(d<bestD){bestD=d;bestK=route.length;}}
+    route.length=Math.max(2,bestK);}
+  let rv0=0;for(const c of route)rv0+=vel[c];rv0/=route.length;
   const mk=(w,h)=>{const o=document.createElement('canvas');o.width=w;o.height=h;const x=o.getContext('2d');return [o,x,x.createImageData(w,h)];};
   const gw=Math.ceil(GW/4),gh=Math.ceil(GH/4);
   const [off,octx,img]=mk(GW,GH),[goff,gctx,gimg]=mk(gw,gh);
   const NP=12000,pc=new Int32Array(NP).fill(-1),pf=new Float32Array(NP);
-  M={GW,GH,N,gw,gh,down,vel,rv,sea,wide,col,base,off,octx,img,goff,gctx,gimg,glow:new Float32Array(gw*gh),
-     trail:new Float32Array(N),pc,pf,NP,pi:0,seaA,seaP,NS:4000,si:0,sx:new Float32Array(4000),sy:new Float32Array(4000),svx:new Float32Array(4000),svy:new Float32Array(4000),sl:new Float32Array(4000),K,gxh,gyh,elv,lt:{t0:-9,x:0,y:0,next:5},arr:0,hist:new Array(170).fill(0),binT:0,acc,on,len,mem:new Float32Array(N)};
+  M={GW,GH,N,gw,gh,down,vel,rv,sea,wide,col,dep,base,off,octx,img,goff,gctx,gimg,glow:new Float32Array(gw*gh),
+     trail:new Float32Array(N),pc,pf,NP,pi:0,seaA,seaP,NS:4000,si:0,sx:new Float32Array(4000),sy:new Float32Array(4000),svx:new Float32Array(4000),svy:new Float32Array(4000),sl:new Float32Array(4000),
+     K,gxh,gyh,elv,lt:{t0:-9,x:0,y:0,next:5},acc,on,len,inB,outlet,route,rv0,bs:(route.length-1)/(16*60),mem:new Float32Array(N)};
 }
-function spawnM(c){if(c<0||c>=M.N||M.sea[c])return;M.pc[M.pi]=c;M.pf[M.pi]=0;M.pi=(M.pi+1)%M.NP;M.trail[c]+=.3;}
-
+function spawnM(c){if(c<0||c>=M.N||M.sea[c])return;M.pc[M.pi]=c;M.pf[M.pi]=0;M.pi=(M.pi+1)%M.NP;M.trail[c]+=M.dep[c]*.55;}
 let mode=0,mB=0;                       // 0 = 涼し（岸）, 1 = 早し（舟）
-const boat={c:-1,f:0,wait:0,x:0,y:0};
-function newBoat(){let best=-1,bl=-1;
-  for(let k=0;k<14||best<0;k++){const c=(Math.random()*M.N)|0;if(M.sea[c])continue;if(M.len[c]>bl){bl=M.len[c];best=c;}}
-  boat.c=best;boat.f=0;boat.wait=0;}
+const boat={c:-1,s:0,wait:0,x:0,y:0,tx:0,ty:0};
+function newBoat(){boat.s=0;boat.wait=0;boat.c=M.route[0];}
 function view(){
   const e=mB*mB*(3-2*mB),Z=1+3.6*e,rw=M.GW/Z,rh=M.GH/Z;
   let cx=M.GW/2+(boat.x-M.GW/2)*e,cy=M.GH/2+(boat.y-M.GH/2)*e;
@@ -144,7 +142,7 @@ function rainAt(px,py){if(!M)return;const rc=c2.getBoundingClientRect(),v=view()
     const x=Math.round(gx+Math.cos(a)*r),y=Math.round(gy+Math.sin(a)*r);
     if(x<0||y<0||x>=M.GW||y>=M.GH)continue;spawnM(y*M.GW+x);}}
 function drawM(t,dt){
-  const {GW,GH,N,gw,gh,down,vel,wide,col,base,img,gimg,glow,trail,mem,pc,pf,NP,sea,seaA,seaP,NS,sx,sy,svx,svy,sl,K,gxh,gyh,elv,lt}=M;
+  const {GW,GH,N,gw,gh,down,vel,wide,col,base,img,gimg,glow,trail,mem,pc,pf,NP,sea,seaA,seaP,NS,sx,sy,svx,svy,sl,K,gxh,gyh,elv,lt,dep}=M;
   const st=Math.min(dt*60,3);
   mB+=(mode-mB)*(1-Math.pow(.95,st));if(Math.abs(mode-mB)<.002)mB=mode;
   // 梅雨前線：南から北へ抜け、しばらく止む
@@ -155,10 +153,10 @@ function drawM(t,dt){
     if(y>=0&&y<GH)spawnM(y*GW+x);}
   if(mode===1){let e=64*dt;e=Math.floor(e)+(Math.random()<e%1?1:0);for(let k=0;k<e;k++)spawnM((Math.random()*N)|0);}
   for(let i=0;i<NP;i++){let c=pc[i];if(c<0)continue;pf[i]+=vel[c]*st;
-    while(pf[i]>=1){pf[i]-=1;c=down[c];
+    while(pf[i]>=1){pf[i]-=1;c=down[c];if(c<0)break;
       if(sea[c]){const k=M.si;M.si=(k+1)%NS;sx[k]=c%GW;sy[k]=(c/GW)|0;
         svx[k]=-(.5+Math.random()*.6)*K;svy[k]=(Math.random()-.5)*.3*K;sl[k]=5+Math.random()*3;c=-1;break;}
-      trail[c]+=.55;if(wide[c]){trail[c-1]+=.3;trail[c+1]+=.3;trail[c-GW]+=.3;trail[c+GW]+=.3;}}
+      trail[c]+=dep[c];if(wide[c]){trail[c-1]+=.3;trail[c+1]+=.3;trail[c-GW]+=.3;trail[c+GW]+=.3;}}
     pc[i]=c;}
   // 河口から海へ：沖へ出て、北へ流される
   const dv=Math.pow(.965,st);
@@ -167,26 +165,27 @@ function drawM(t,dt){
     const xi=Math.round(sx[k]),yi=Math.round(sy[k]);if(xi<0||yi<0||xi>=GW||yi>=GH){sl[k]=0;continue;}
     const c=yi*GW+xi;if(!sea[c]){sx[k]-=1.5;continue;}
     trail[c]+=.3*Math.min(1,sl[k]/4);}
-  // 舟：一粒の雨に乗る
-  if(mode===1||mB>0){
-    if(boat.c<0)newBoat();
+  // 舟：芭蕉が下った本合海から清川まで
+  if(mode===1||mB>0){const Rt=M.route,L=Rt.length-1;
+    if(boat.c<0){newBoat();boat.x=Rt[0]%GW+.5;boat.y=((Rt[0]/GW)|0)+.5;}
     if(boat.wait>0){boat.wait-=dt;if(boat.wait<=0)newBoat();}
-    else{boat.f+=vel[boat.c]*st;
-      while(boat.f>=1){boat.f-=1;const n=down[boat.c];boat.c=n;if(sea[n]){boat.wait=2.5;boat.f=0;break;}trail[n]+=1.2;}}
-    const c=boat.c,n=down[c];let tx=c%GW+.5,ty=((c/GW)|0)+.5;
-    if(n>=0&&boat.wait<=0){tx+=(n%GW-c%GW)*boat.f;ty+=(((n/GW)|0)-((c/GW)|0))*boat.f;}
-    boat.tx=tx;boat.ty=ty;const k=1-Math.pow(.9,st);boat.x+=(tx-boat.x)*k;boat.y+=(ty-boat.y)*k;
+    else{const i0=Math.min(L-1,boat.s|0);boat.s+=M.bs*st*Math.max(.5,Math.min(1.8,vel[Rt[i0]]/M.rv0));
+      const i1=Math.min(L,boat.s|0);for(let k=i0+1;k<=i1;k++)trail[Rt[k]]+=1.2;
+      if(boat.s>=L){boat.s=L;boat.wait=3;}}
+    const i=Math.min(L-1,boat.s|0),f=Math.min(1,boat.s-i),a=Rt[i],b=Rt[i+1];
+    const ax=a%GW+.5,ay=((a/GW)|0)+.5,bx=b%GW+.5,by=((b/GW)|0)+.5;
+    boat.tx=ax+(bx-ax)*f;boat.ty=ay+(by-ay)*f;const k=1-Math.pow(.9,st);boat.x+=(boat.tx-boat.x)*k;boat.y+=(boat.ty-boat.y)*k;
   }else boat.c=-1;
   // 雷：一瞬だけ、落ちた所を光源にして山が見える
   if(t>lt.next){const v=view();
     if(mB>.5){lt.x=v[0]+Math.random()*v[2];lt.y=v[1]+Math.random()*v[3];}
-    else{lt.x=(.22+.74*Math.random())*GW;lt.y=(vF>-1?Math.max(.03,Math.min(.97,vF+(Math.random()-.5)*.25)):Math.random())*GH;}
+    else{for(let k=0;k<12;k++){lt.x=Math.random()*GW;lt.y=(vF>-1?Math.max(.03,Math.min(.97,vF+(Math.random()-.5)*.25)):Math.random())*GH;if(!sea[(lt.y|0)*GW+(lt.x|0)])break;}}
     lt.t0=t;lt.next=t+((vF>-1||mode===1)?6+Math.random()*8:13+Math.random()*12);
     for(let k=0;k<220;k++){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*13*K;
       const x=Math.round(lt.x+Math.cos(a)*r),y=Math.round(lt.y+Math.sin(a)*r);if(x>=0&&y>=0&&x<GW&&y<GH)spawnM(y*GW+x);}}
   const la=t-lt.t0;let LI=0;
   if(la>=0&&la<1.3){LI=Math.exp(-la*8);if(la>.14)LI+=.8*Math.exp(-(la-.14)*10);if(la>.32)LI+=.4*Math.exp(-(la-.32)*12);if(LI<.01)LI=0;}
-  const lx=lt.x,ly=lt.y,R2=GW*GW*.3,hk=.2*GW;
+  const lx=lt.x,ly=lt.y,R2=GW*GW*.3,hk=15;
   // 画素：地形は描かない。水が通った跡だけが残る
   const d=img.data,dec=Math.pow(.9,st),decM=Math.pow(.99994,st);glow.fill(0);
   const tR=.6+.55*mB,tG=.9+.15*mB,tB=1.2-.3*mB;
@@ -196,7 +195,7 @@ function drawM(t,dt){
       if(LI>0){const dx=lx-x,dy=ly-y,f=LI/(1+(dx*dx+dy*dy)/R2);r0+=10*f;g0+=16*f;b0+=26*f;}}
     else{let m=mem[i];if(tr>.02){m+=tr*.012*st;if(m>1)m=1;}m*=decM;mem[i]=m;const q=Math.sqrt(m);r0=1+q*11;g0=2+q*19;b0=4+q*31;
       if(LI>0){const dx=lx-x,dy=ly-y,d2=dx*dx+dy*dy;let sh=.28+hk*(gxh[i]*dx+gyh[i]*dy)/Math.sqrt(d2+30);
-        if(sh>0){if(sh>1.3)sh=1.3;const f=LI*sh*(.4+.6*elv[i])/(1+d2/R2);r0+=150*f;g0+=165*f;b0+=215*f;}}}
+        if(sh>0){if(sh>1.3)sh=1.3;const f=LI*sh*(.4+.6*elv[i])/(1+d2/R2);r0+=190*f;g0+=205*f;b0+=250*f;}}}
     if(tr>.02)glow[gr+(x>>2)]+=tr;if(tr>1.5)tr=1.5;
     d[j]=r0+col[k]*tr*tR;d[j+1]=g0+col[k+1]*tr*tG;d[j+2]=b0+col[k+2]*tr*tB;d[j+3]=255;}}
   M.octx.putImageData(img,0,0);
@@ -235,6 +234,11 @@ function drawM(t,dt){
       const dx=n%GW-x,dy=((n/GW)|0)-y,px=(x+.5+dx*pf[i]-rx)*sc,py=(y+.5+dy*pf[i]-ry)*sc;
       const L=Math.min(3*K,vel[c]*2.2+.2)*sc/Math.hypot(dx,dy);ctx.moveTo(px,py);ctx.lineTo(px-dx*L,py-dy*L);}
     ctx.stroke();
+    {const F='"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif',Rt=M.route;ctx.font=Math.round(W*.034)+'px '+F;ctx.textAlign='left';ctx.textBaseline='middle';
+      ctx.fillStyle='rgba(255,236,200,'+(.6*mB).toFixed(3)+')';ctx.shadowColor='#000';ctx.shadowBlur=8;
+      ctx.textAlign='right';ctx.fillText('本合海',(Rt[0]%GW+.5-rx)*sc-sc*3,(((Rt[0]/GW)|0)+.5-ry)*sc+sc*4);
+      {const c=Rt[Rt.length-1];ctx.textAlign='left';ctx.fillText('清川',(c%GW+.5-rx)*sc+sc*3,(((c/GW)|0)+.5-ry)*sc-sc*4);}
+      ctx.shadowBlur=0;}
     const bx=(boat.tx-rx)*sc,by=(boat.ty-ry)*sc,br=sc*2.6*K,rg=ctx.createRadialGradient(bx,by,0,bx,by,br);
     rg.addColorStop(0,'rgba(255,244,214,'+(.95*mB).toFixed(3)+')');rg.addColorStop(.25,'rgba(255,225,170,'+(.45*mB).toFixed(3)+')');rg.addColorStop(1,'rgba(255,210,150,0)');
     ctx.fillStyle=rg;ctx.fillRect(bx-br,by-br,2*br,2*br);
@@ -245,17 +249,20 @@ function drawM(t,dt){
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
 }
 
+const ASP=723/400;
 function resize(){
-  const dpr=Math.min(devicePixelRatio||1,1.5),cw=Math.min(innerWidth,innerHeight*.62),l=(innerWidth-cw)/2;
-  c2.style.width=cw+'px';c2.style.left=l+'px';cap.style.left=l+'px';cap.style.width=cw+'px';
-  ku.style.left=(l+cw*.87-14)+'px';bar.style.left=(l+16)+'px';ex.style.left=(l+8)+'px';KU.x=cw*.87-14;KU.s=c2.width/cw;
-  c2.width=Math.round(cw*dpr/2)*2;c2.height=Math.round(innerHeight*dpr/2)*2;M=null;boat.c=-1;
+  const dpr=Math.min(devicePixelRatio||1,1.5),cw=Math.min(innerWidth,innerHeight/ASP),ch=cw*ASP,l=(innerWidth-cw)/2,tp=(innerHeight-ch)/2;
+  c2.style.width=cw+'px';c2.style.height=ch+'px';c2.style.left=l+'px';c2.style.top=tp+'px';cap.style.left=l+'px';cap.style.width=cw+'px';
+  ku.style.left=(l+cw*.87-14)+'px';bar.style.left=(l+16)+'px';ex.style.left=(l+8)+'px';
+  const cr=document.getElementById('cr');cr.style.left=l+'px';cr.style.width=(cw-8)+'px';
+  KU.x=cw*.87-14;KU.s=Math.round(cw*dpr/2)*2/cw;KU.y=innerHeight*.3-tp;
+  c2.width=Math.round(cw*dpr/2)*2;c2.height=Math.round(ch*dpr/2)*2;
 }
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(resize,200);});
 const ptr=e=>{if(e.type==='pointerdown'||e.buttons||e.pointerType==='touch')rainAt(e.clientX,e.clientY);};
 c2.addEventListener('pointerdown',ptr);c2.addEventListener('pointermove',ptr);
 wb.addEventListener('click',()=>{mode=1-mode;wb.textContent=mode?'早し':'涼し';wb.classList.toggle('h',mode===1);
-  if(mode===1&&M){newBoat();boat.x=boat.c%M.GW;boat.y=(boat.c/M.GW)|0;}});
+  if(mode===1&&M){newBoat();boat.x=boat.c%M.GW+.5;boat.y=((boat.c/M.GW)|0)+.5;}});
 const mu=document.getElementById('mu'),au=document.getElementById('au');let muOn=false,muV=0;
 mu.addEventListener('click',()=>{muOn=!muOn;mu.classList.toggle('on',muOn);mu.setAttribute('aria-pressed',muOn);
   mu.textContent=muOn?'♪ 音 ON':'♪ 音';
@@ -271,7 +278,7 @@ ex.addEventListener('click',()=>{document.body.classList.remove('im');
 document.addEventListener('fullscreenchange',()=>{if(imFs&&!document.fullscreenElement){imFs=false;document.body.classList.remove('im');}});
 // 録画：画面（句を含む）と音楽を動画にして保存
 const rb=document.getElementById('rec');let recOn=false,recd=null,recT0=0,recIv=0,dl=null,actx=null,adest=null;
-function drawKu(){const ctx=c2.getContext('2d'),s=KU.s,fs=19*s,x=(KU.x+10)*s,y0=c2.height*.3+fs*.6;
+function drawKu(){const ctx=c2.getContext('2d'),s=KU.s,fs=19*s,x=(KU.x+10)*s,y0=KU.y*s+fs*.6;
   const a='五月雨をあつめて',w=mode?'早し':'涼し',b='最上川',str=a+w+b;
   ctx.save();ctx.font=fs+'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.shadowColor='#000';ctx.shadowBlur=8*s;
@@ -366,8 +373,13 @@ hintTm=setTimeout(()=>{document.getElementById('hint').style.opacity=0;},20000);
 let last=performance.now(),tt=0;
 function frame(){
   const pn=performance.now(),dt=Math.min((pn-last)/1000,.1);last=pn;tt+=dt;
-  if(!M)buildM();drawM(tt,dt);if(recOn){drawKu();wcFrame();}requestAnimationFrame(frame);
+  if(!M&&DEM)buildM(DEM);if(M){drawM(tt,dt);if(recOn){drawKu();wcFrame();}}requestAnimationFrame(frame);
 }
+// 標高は dem.json に base64 で入れてある（16ビット・リトルエンディアン）
+async function loadDem(){const j=await (await fetch('dem.json')).json(),s=atob(j.b64),n=s.length,u=new Uint8Array(n);
+  for(let i=0;i<n;i++)u[i]=s.charCodeAt(i);
+  if(j.w!==400||n!==j.w*j.h*2)throw new Error('dem');return new Uint16Array(u.buffer);}
+loadDem().then(D=>{DEM=D;}).catch(e=>{note('地形データを読み込めませんでした［'+String(e&&e.message||e).slice(0,80)+'］');});
 resize();requestAnimationFrame(frame);
 </script>
 </body>

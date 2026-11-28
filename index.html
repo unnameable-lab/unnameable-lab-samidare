@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Samidare</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
-<meta name="description" content="五月雨をあつめて涼し／早し最上川。雨が谷に集まり、日本海へ出るまでを、岸と舟の二つの視点で見る。">
+<meta name="description" content="五月雨をあつめて涼し／早し最上川。雨が谷に集まり、日本海へ出るまでを、全体・岸・舟の三つの場所から見る。">
 <meta property="og:title" content="Samidare">
-<meta property="og:description" content="五月雨をあつめて涼し／早し最上川。岸と舟の習作。">
+<meta property="og:description" content="五月雨をあつめて涼し／早し最上川。全体・岸・舟、三つの場所から見る最上川。">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://unnameable-lab.github.io/unnameable-lab-samidare/thumb.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -23,9 +23,12 @@
   #cap p{font-size:11.5px;margin:0;opacity:.7;letter-spacing:.08em;line-height:1.7;transition:opacity 2s}
   #ku{position:fixed;top:30%;writing-mode:vertical-rl;font-size:19px;letter-spacing:.32em;white-space:nowrap;
     text-shadow:0 0 10px #000,0 0 4px #000;color:rgba(232,236,242,.82);pointer-events:none}
-  #w{pointer-events:auto;font:inherit;color:#fff;background:none;border:0;border-right:1px solid rgba(255,255,255,.75);
+  #w0,#w{pointer-events:auto;font:inherit;color:#fff;background:none;border:0;border-right:1px solid rgba(255,255,255,.75);
     padding:6px 5px 0 7px;margin:4px 0 6px;letter-spacing:.32em;cursor:pointer;transition:color .8s,border-color .8s}
   #w.h{color:#ffe9c0;border-right-color:#ffe0a8}
+  #w0,#w{color:rgba(232,236,242,.82);border-right-color:rgba(255,255,255,.28)}
+  #w0.on,#w.on{color:#fff;border-right-color:rgba(255,255,255,.85)}
+  #w.on.h{color:#ffe9c0;border-right-color:#ffe0a8}
   #bar{position:fixed;bottom:18px;display:flex;gap:8px}
   #bar button{font:inherit;font-size:13px;letter-spacing:.18em;color:rgba(232,236,242,.8);
     background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:9px 16px;cursor:pointer}
@@ -36,14 +39,14 @@
     font-size:18px;display:none;cursor:pointer}
   body.im #cap,body.im #bar{display:none}
   body.im #ex{display:block}
-  body.rc #ku,body.rc #w{color:transparent;text-shadow:none;border-right-color:transparent}
+  body.rc #ku,body.rc #w,body.rc #w0{color:transparent;text-shadow:none;border-right-color:transparent}
 </style>
 </head>
 <body>
 <canvas id="c2"></canvas>
 <div id="cap"><h1>Samidare</h1>
-<p id="hint">句の一語に触れると、岸と舟が入れ替わる。<br>指やマウスで画面をなぞると、なぞった所に雨が降る。</p></div>
-<div id="ku">五月雨をあつめて<button id="w" aria-label="涼し／早しを切り替える">涼し</button>最上川</div>
+<p id="hint">「あつめて」で全体、「涼し」で岸、「早し」で舟。<br>指やマウスで画面をなぞると、なぞった所に雨が降る。</p></div>
+<div id="ku">五月雨を<button id="w0" class="on" aria-label="全体を見る">あつめて</button><button id="w" aria-label="岸（涼し）と舟（早し）を切り替える">涼し</button>最上川</div>
 <div id="bar"><button id="mu" aria-pressed="false">♪ 音</button><button id="rec" hidden>● 録画</button><button id="im">没入</button></div>
 <div id="cr">標高：国土地理院 標高タイルを加工</div>
 <button id="ex" aria-label="没入をやめる">×</button>
@@ -122,16 +125,25 @@ function buildM(D){
     for(let k=0;k<400&&down[c]>=0&&!sea[down[c]];k++){c=down[c];route.push(c);const d=Math.hypot(c%GW-ex,((c/GW)|0)-ey);if(d<bestD){bestD=d;bestK=route.length;}}
     route.length=Math.max(2,bestK);}
   let rv0=0;for(const c of route)rv0+=vel[c];rv0/=route.length;
+  // 岸：芭蕉が「涼し」と詠んだ大石田。そこから西（葉山・月山の側）を見たときの稜線を、標高から求める
+  const oi=cellOf(38.593,140.373),NC=240,FOV=110*Math.PI/180,pan=[new Float32Array(NC),new Float32Array(NC),new Float32Array(NC)];
+  {const ox=oi%GW,oy=(oi/GW)|0,h0=H0[oi]+3,AZ0=250*Math.PI/180;
+    for(let k=0;k<NC;k++){const az=AZ0+(k/(NC-1)-.5)*FOV,dx=Math.sin(az),dy=-Math.cos(az);let m1=0,m2=0,m3=0;
+      for(let s=3;s<300;s++){const x=Math.round(ox+dx*s),y=Math.round(oy+dy*s);if(x<1||y<1||x>=GW-1||y>=GH-1)break;
+        const d=s*CELL,e=(H0[y*GW+x]-h0-d*d/14.6e6)/d;if(e>m3)m3=e;if(s<115&&e>m2)m2=e;if(s<34&&e>m1)m1=e;}
+      pan[0][k]=m1;pan[1][k]=m2;pan[2][k]=m3;}
+    for(const p of pan){let a=p[0];for(let k=1;k<NC-1;k++){const b=p[k];p[k]=(a+2*b+p[k+1])/4;a=b;}}}
+  const bk=[];for(let i=0;i<170;i++)bk.push({x:Math.random(),z:Math.random(),r:Math.random()});
   const mk=(w,h)=>{const o=document.createElement('canvas');o.width=w;o.height=h;const x=o.getContext('2d');return [o,x,x.createImageData(w,h)];};
   const gw=Math.ceil(GW/4),gh=Math.ceil(GH/4);
   const [off,octx,img]=mk(GW,GH),[goff,gctx,gimg]=mk(gw,gh);
   const NP=12000,pc=new Int32Array(NP).fill(-1),pf=new Float32Array(NP);
   M={GW,GH,N,gw,gh,down,vel,rv,sea,wide,col,dep,base,off,octx,img,goff,gctx,gimg,glow:new Float32Array(gw*gh),
      trail:new Float32Array(N),pc,pf,NP,pi:0,seaA,seaP,NS:4000,si:0,sx:new Float32Array(4000),sy:new Float32Array(4000),svx:new Float32Array(4000),svy:new Float32Array(4000),sl:new Float32Array(4000),
-     K,gxh,gyh,elv,lt:{t0:-9,x:0,y:0,next:5},acc,on,len,inB,outlet,route,rv0,bs:(route.length-1)/(16*60),mem:new Float32Array(N),flow:0,thunder:null,SN:0};
+     K,gxh,gyh,elv,lt:{t0:-9,x:0,y:0,next:5},acc,on,len,inB,outlet,route,rv0,bs:(route.length-1)/(16*60),mem:new Float32Array(N),flow:0,thunder:null,SN:0,snow:new Float32Array(N),wx:{se:1,vF:-9,tcx:-1,tcy:-1},qO:0,oi,pan,NC,FOV,bk};
 }
 function spawnM(c){if(c<0||c>=M.N||M.sea[c])return;M.pc[M.pi]=c;M.pf[M.pi]=0;M.pi=(M.pi+1)%M.NP;M.trail[c]+=M.dep[c]*.55;}
-let mode=0,mB=0;                       // 0 = 涼し（岸）, 1 = 早し（舟）
+let mode=0,mB=0,bB=0;                  // 0 = あつめて（全体）, 1 = 早し（舟）, 2 = 涼し（岸）
 const boat={c:-1,s:0,wait:0,x:0,y:0,tx:0,ty:0};
 function newBoat(){boat.s=0;boat.wait=0;boat.c=M.route[0];}
 function view(){
@@ -140,7 +152,8 @@ function view(){
   cx=Math.max(rw/2,Math.min(M.GW-rw/2,cx));cy=Math.max(rh/2,Math.min(M.GH-rh/2,cy));
   return [cx-rw/2,cy-rh/2,rw,rh];
 }
-function rainAt(px,py){if(!M)return;const rc=c2.getBoundingClientRect(),v=view();
+function rainAt(px,py){if(!M)return;
+  if(mode===2){const ox=M.oi%M.GW,oy=(M.oi/M.GW)|0;for(let k=0;k<200;k++){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*34;spawnM(Math.round(oy+14+Math.sin(a)*r)*M.GW+Math.round(ox+Math.cos(a)*r));}return;}const rc=c2.getBoundingClientRect(),v=view();
   const gx=v[0]+(px-rc.left)/rc.width*v[2],gy=v[1]+(py-rc.top)/rc.height*v[3],R=(4+12*v[2]/M.GW)*M.K;
   for(let k=0;k<400;k++){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*R;
     const x=Math.round(gx+Math.cos(a)*r),y=Math.round(gy+Math.sin(a)*r);
@@ -148,7 +161,7 @@ function rainAt(px,py){if(!M)return;const rc=c2.getBoundingClientRect(),v=view()
 function drawM(t,dt){
   const {GW,GH,N,gw,gh,down,vel,wide,col,base,img,gimg,glow,trail,mem,pc,pf,NP,sea,seaA,seaP,NS,sx,sy,svx,svy,sl,K,gxh,gyh,elv,lt,dep}=M;
   const st=Math.min(dt*60,3);
-  mB+=(mode-mB)*(1-Math.pow(.95,st));if(Math.abs(mode-mB)<.002)mB=mode;
+  {const tm=mode===1?1:0,tb=mode===2?1:0;mB+=(tm-mB)*(1-Math.pow(.95,st));if(Math.abs(tm-mB)<.002)mB=tm;bB+=(tb-bB)*(1-Math.pow(.95,st));if(Math.abs(tb-bB)<.002)bB=tb;}
   // 一年：梅雨 → 野分 → 雪 → 雪解け（最初は梅雨から）
   const yu=(t+26)%112,se=yu<26?0:yu<64?1:yu<92?2:3,sp=se===0?yu/26:se===1?(yu-26)/38:se===2?(yu-64)/28:(yu-92)/20;
   let vF=-9,tcx=-1,tcy=-1;const rnd=n=>Math.floor(n)+(Math.random()<n%1?1:0);
@@ -161,10 +174,9 @@ function drawM(t,dt){
       for(let k=rnd(820*dt);k>0;k--){const a=Math.random()*6.283,r=Math.abs(Math.random()+Math.random()+Math.random()-1.5)*.2*GW;
         const x=Math.round(tcx+Math.cos(a)*r),y=Math.round(tcy+Math.sin(a)*r);if(x>=0&&y>=0&&x<GW&&y<GH)spawnM(y*GW+x);}}
     else for(let k=rnd(16*dt);k>0;k--)spawnM((Math.random()*N)|0);
-  }else if(se===0){ // 雪解け：雨ではなく、山の高い所から水が出る
-    for(let k=rnd(5200*dt*Math.sin(Math.PI*Math.min(1,sp*1.15)));k>0;k--){const c=(Math.random()*N)|0,w=(elv[c]-.2)/.5;if(w>0&&Math.random()<w*w)spawnM(c);}
-  }else for(let k=rnd(3*dt);k>0;k--)spawnM((Math.random()*N)|0); // 雪：ほとんど流れない
-  const SNt=se===3?Math.min(1,sp*1.6):se===0?Math.max(0,1-sp*1.25):0;M.SN+=(SNt-M.SN)*(1-Math.pow(.97,st));const SN=M.SN;
+  }else if(se===3)for(let k=rnd(3*dt);k>0;k--)spawnM((Math.random()*N)|0); // 雪：ほとんど流れない
+  // 雪は冬に積もり、積もった分だけ解けて水になる（低い所から先に解け、高い山には夏まで残る）
+  const snow=M.snow,snAcc=se===3?dt*.095:0,snMelt=dt*(se===0?.5+.9*sp:se===3?0:1);let snSum=0;M.wx.se=se;M.wx.vF=vF;M.wx.tcx=tcx;M.wx.tcy=tcy;
   if(mode===1){let e=64*dt;e=Math.floor(e)+(Math.random()<e%1?1:0);for(let k=0;k<e;k++)spawnM((Math.random()*N)|0);}
   let alive=0;
   for(let i=0;i<NP;i++){let c=pc[i];if(c<0)continue;alive++;pf[i]+=vel[c]*st;
@@ -173,7 +185,7 @@ function drawM(t,dt){
         svx[k]=-(.5+Math.random()*.6)*K;svy[k]=(Math.random()-.5)*.3*K;sl[k]=5+Math.random()*3;c=-1;break;}
       trail[c]+=dep[c];if(wide[c]){trail[c-1]+=.3;trail[c+1]+=.3;trail[c-GW]+=.3;trail[c+GW]+=.3;}}
     pc[i]=c;}
-  M.flow+=(alive/NP-M.flow)*(1-Math.pow(.97,st));
+  M.flow+=(alive/NP-M.flow)*(1-Math.pow(.97,st));M.qO+=(trail[M.oi]-M.qO)*(1-Math.pow(.96,st));
   // 河口から海へ：沖へ出て、北へ流される
   const dv=Math.pow(.965,st);
   for(let k=0;k<NS;k++){if(sl[k]<=0)continue;sl[k]-=dt;svx[k]*=dv;svy[k]+=(-.3*K-svy[k])*.02*st;
@@ -212,21 +224,24 @@ function drawM(t,dt){
     if(sea[i]){const w=seaA[i]*.6*Math.sin(seaP[i]+t*1.4);r0=base[k]*.6+w*.4;g0=base[k+1]*.6+w*.8;b0=base[k+2]*.6+w;
       if(LI>0){const dx=lx-x,dy=ly-y,f=LI/(1+(dx*dx+dy*dy)/R2);r0+=10*f;g0+=16*f;b0+=26*f;}}
     else{let m=mem[i];if(tr>.02){m+=tr*.012*st;if(m>1)m=1;}m*=decM;mem[i]=m;const q=Math.sqrt(m);r0=1+q*11;g0=2+q*19;b0=4+q*31;
-      if(SN>.01){const w=elv[i]-.2;if(w>0){const a=SN*Math.min(1,w*2.4)*52;r0+=a*.86;g0+=a*.93;b0+=a;}}
+      {let s=snow[i];if(snAcc>0){const w=elv[i]-.15;if(w>0)s+=snAcc*w;}
+        if(s>0){if(snMelt>0){const e1=1-elv[i];let dm=snMelt*(.018+.2*e1*e1);if(dm>s)dm=s;s-=dm;if(Math.random()<dm*.16)spawnM(i);}
+          snSum+=s;const a=(s>1?1:s)*58;r0+=a*.86;g0+=a*.93;b0+=a;}snow[i]=s;}
       if(LI>0){const dx=lx-x,dy=ly-y,d2=dx*dx+dy*dy;let sh=.28+hk*(gxh[i]*dx+gyh[i]*dy)/Math.sqrt(d2+30);
         if(sh>0){if(sh>1.3)sh=1.3;const f=LI*sh*(.4+.6*elv[i])/(1+d2/R2);const ev=elv[i];r0+=(60+110*ev)*f*1.5;g0+=(150+60*ev)*f*1.5;b0+=(72+50*ev)*f*1.5;}}}
     if(tr>.02)glow[gr+(x>>2)]+=tr;if(tr>1.5)tr=1.5;
     d[j]=r0+col[k]*tr*tR;d[j+1]=g0+col[k+1]*tr*tG;d[j+2]=b0+col[k+2]*tr*tB;d[j+3]=255;}}
+  M.SN=Math.min(1,snSum/(N*.16));
   M.octx.putImageData(img,0,0);
   const g=gimg.data;for(let i=0,n=gw*gh;i<n;i++){let s=glow[i]/9;if(s>1)s=1;const j=i*4;g[j]=(70+90*mB)*s;g[j+1]=(130+30*mB)*s;g[j+2]=(210-60*mB)*s;g[j+3]=255;}
   M.gctx.putImageData(gimg,0,0);
   const W=c2.width,Hh=c2.height,ctx=c2.getContext('2d'),[rx,ry,rw,rh]=view(),sc=W/rw;
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
-  if(mB>.5){ctx.fillStyle='#000';ctx.fillRect(0,0,W,Hh);ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(1-.4*mB)/4;const o=.55*W/rw;
+  if(mB>.5&&!LQ){ctx.fillStyle='#000';ctx.fillRect(0,0,W,Hh);ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(1-.74*mB)/4;const o=.55*W/rw;
     ctx.drawImage(M.off,rx,ry,rw,rh,-o,-o,W,Hh);ctx.drawImage(M.off,rx,ry,rw,rh,o,-o,W,Hh);ctx.drawImage(M.off,rx,ry,rw,rh,-o,o,W,Hh);ctx.drawImage(M.off,rx,ry,rw,rh,o,o,W,Hh);}
-  else{if(mB>0){ctx.fillStyle='#000';ctx.fillRect(0,0,W,Hh);ctx.globalAlpha=1-.4*mB;}ctx.drawImage(M.off,rx,ry,rw,rh,0,0,W,Hh);}
-  ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.75;ctx.drawImage(M.goff,rx/4,ry/4,rw/4,rh/4,0,0,W,Hh);
+  else{if(mB>0){ctx.fillStyle='#000';ctx.fillRect(0,0,W,Hh);ctx.globalAlpha=1-(LQ?.74:.4)*mB;}ctx.drawImage(M.off,rx,ry,rw,rh,0,0,W,Hh);}
+  ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.75*(1-.72*mB);ctx.drawImage(M.goff,rx/4,ry/4,rw/4,rh/4,0,0,W,Hh);
   if(vF>-1&&mB<.98){const gy=(vF*GH-ry)/rh*Hh,hb=.16*Hh*GH/rh,gg=ctx.createLinearGradient(0,gy-hb,0,gy+hb);
     gg.addColorStop(0,'rgba(150,170,205,0)');gg.addColorStop(.5,'rgba(150,170,205,'+(.10*(1-mB)).toFixed(3)+')');gg.addColorStop(1,'rgba(150,170,205,0)');
     ctx.globalAlpha=1;ctx.fillStyle=gg;ctx.fillRect(0,gy-hb,W,2*hb);}
@@ -234,25 +249,27 @@ function drawM(t,dt){
     gg.addColorStop(0,'rgba(150,170,205,'+(.16*(1-mB)).toFixed(3)+')');gg.addColorStop(1,'rgba(150,170,205,0)');
     ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1;ctx.fillStyle=gg;ctx.fillRect(gx-gr,gy-gr,2*gr,2*gr);}
   {ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.font=Math.round(W*.032)+'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
-    ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle='rgba(232,236,242,.42)';ctx.fillText(['雪解','梅雨','野分','雪'][se],W*.045,Hh-W*.045);}
+    ctx.textAlign='right';ctx.textBaseline='alphabetic';ctx.fillStyle='rgba(232,236,242,.42)';ctx.fillText(['雪解','梅雨','野分','雪'][se],W*.955,Hh-W*.085);}
   if(mB>.05){
     // 拡大時は格子の絵をぼかしの下地にして、流れの筋を線で描き直す
     {const xa=Math.max(0,Math.floor(rx)-1),xb=Math.min(GW-1,Math.ceil(rx+rw)+1),ya=Math.max(0,Math.floor(ry)-1),yb=Math.min(GH-1,Math.ceil(ry+rh)+1);
       const P=[];for(let b=0;b<10;b++)P.push(new Path2D());
-      for(let y=ya;y<=yb;y++)for(let x=xa,i=y*GW+xa;x<=xb;x++,i++){const tr=trail[i];if(tr<.06)continue;const n=down[i];if(n<0)continue;
+      for(let y=ya;y<=yb;y++)for(let x=xa,i=y*GW+xa;x<=xb;x++,i++){const tr=trail[i];if(tr<.06||M.acc[i]<6)continue;const n=down[i];if(n<0)continue;
         if(!wide[i]&&M.rv[i]<.3&&(wide[i-1]||wide[i+1]||wide[i-GW]||wide[i+GW]))continue;
         const b=(tr<.15?0:tr<.35?1:tr<.7?2:tr<1.1?3:4)+(wide[i]?5:0),p=P[b];
         p.moveTo((x+.5-rx)*sc,(y+.5-ry)*sc);p.lineTo((n%GW+.5-rx)*sc,(((n/GW)|0)+.5-ry)*sc);}
       ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1;ctx.lineCap='round';ctx.lineJoin='round';
       const A=[.10,.2,.36,.6,.9];
-      for(let b=0;b<10;b++){const k=b%5;ctx.strokeStyle='rgba(215,236,255,'+(A[k]*mB).toFixed(3)+')';
-        ctx.lineWidth=sc*(b<5?.34+.07*k:.8+.1*k);ctx.stroke(P[b]);}}
-    {const q=[new Path2D(),new Path2D()],r=sc*1.5;
+      for(let b=0;b<10;b++){const k=b%5;
+        if(b<5){ctx.strokeStyle='rgba(215,236,255,'+(A[k]*mB).toFixed(3)+')';ctx.lineWidth=sc*(.34+.07*k);}
+        else{ctx.strokeStyle='rgba(70,130,235,'+((.16+.1*k)*mB).toFixed(3)+')';ctx.lineWidth=sc*2.3;} // 本流は白く飛ばさず、青い帯にする
+        ctx.stroke(P[b]);}}
+    if(!LQ){const q=[new Path2D(),new Path2D()],r=sc*1.5;
       for(let k=0;k<NS;k++){if(sl[k]<=0)continue;const x=(sx[k]+.5-rx)*sc,y=(sy[k]+.5-ry)*sc;if(x<-r||y<-r||x>W+r||y>Hh+r)continue;
         const p=q[sl[k]>3?1:0];p.moveTo(x+r,y);p.arc(x,y,r,0,6.2832);}
       ctx.fillStyle='rgba(190,235,240,'+(.07*mB).toFixed(3)+')';ctx.fill(q[0]);ctx.fillStyle='rgba(205,240,245,'+(.14*mB).toFixed(3)+')';ctx.fill(q[1]);}
     // 舟から見ると、粒は線になる
-    ctx.globalAlpha=1;ctx.strokeStyle='rgba(255,250,235,'+(.6*mB).toFixed(3)+')';ctx.lineWidth=Math.max(1,sc*.2);ctx.lineCap='round';ctx.beginPath();
+    ctx.globalAlpha=1;ctx.strokeStyle='rgba(255,250,235,'+(.8*mB).toFixed(3)+')';ctx.lineWidth=Math.max(1,sc*.17);ctx.lineCap='round';ctx.beginPath();
     for(let i=0;i<NP;i++){const c=pc[i];if(c<0)continue;const x=c%GW,y=(c/GW)|0;
       if(x<rx-3||x>rx+rw+3||y<ry-3||y>ry+rh+3)continue;const n=down[c];if(n<0)continue;
       const dx=n%GW-x,dy=((n/GW)|0)-y,px=(x+.5+dx*pf[i]-rx)*sc,py=(y+.5+dy*pf[i]-ry)*sc;
@@ -260,22 +277,66 @@ function drawM(t,dt){
     ctx.stroke();
     {const F='"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif',Rt=M.route;ctx.font=Math.round(W*.034)+'px '+F;ctx.textAlign='left';ctx.textBaseline='middle';
       ctx.fillStyle='rgba(255,236,200,'+(.6*mB).toFixed(3)+')';ctx.shadowColor='#000';ctx.shadowBlur=8;
-      ctx.textAlign='right';ctx.fillText('本合海',(Rt[0]%GW+.5-rx)*sc-sc*3,(((Rt[0]/GW)|0)+.5-ry)*sc+sc*4);
-      {const c=Rt[Rt.length-1];ctx.textAlign='left';ctx.fillText('清川',(c%GW+.5-rx)*sc+sc*3,(((c/GW)|0)+.5-ry)*sc-sc*4);}
+      // 道中の名（本合海からの川沿いの距離で置いた、おおよその位置。近づくと濃くなる）
+      for(const [nm,fr,dx,dy] of [['本合海',0,-3,4],['古口',.375,3,4],['仙人堂',.58,-3,-4],['白糸の滝',.86,3,5],['清川',1,3,-4]]){
+        const k=Math.round(fr*(Rt.length-1)),c=Rt[k],near=Math.max(0,1-Math.abs(k-boat.s)/14);
+        ctx.fillStyle='rgba(255,236,200,'+((.28+.6*near)*mB).toFixed(3)+')';ctx.textAlign=dx<0?'right':'left';
+        ctx.fillText(nm,(c%GW+.5-rx)*sc+sc*dx,(((c/GW)|0)+.5-ry)*sc+sc*dy);}
       ctx.shadowBlur=0;}
-    const bx=(boat.tx-rx)*sc,by=(boat.ty-ry)*sc,br=sc*2.6*K,rg=ctx.createRadialGradient(bx,by,0,bx,by,br);
+    const bx=(boat.tx-rx)*sc,by=(boat.ty-ry)*sc,br=sc*3.6*K,rg=ctx.createRadialGradient(bx,by,0,bx,by,br);
     rg.addColorStop(0,'rgba(255,244,214,'+(.95*mB).toFixed(3)+')');rg.addColorStop(.25,'rgba(255,225,170,'+(.45*mB).toFixed(3)+')');rg.addColorStop(1,'rgba(255,210,150,0)');
     ctx.fillStyle=rg;ctx.fillRect(bx-br,by-br,2*br,2*br);
+    ctx.globalCompositeOperation='source-over';ctx.fillStyle='rgba(255,236,196,'+mB.toFixed(3)+')';ctx.beginPath();ctx.arc(bx,by,sc*.62,0,6.2832);ctx.fill();
+    ctx.strokeStyle='rgba(20,14,6,'+(.7*mB).toFixed(3)+')';ctx.lineWidth=Math.max(1,sc*.14);ctx.stroke();
   }
   if(LI>0){const bx=(lx-rx)*sc,by=(ly-ry)*sc,br=sc*9*K,rg=ctx.createRadialGradient(bx,by,0,bx,by,br);
     rg.addColorStop(0,'rgba(235,240,255,'+Math.min(.9,LI*.7).toFixed(3)+')');rg.addColorStop(.15,'rgba(190,205,255,'+Math.min(.5,LI*.3).toFixed(3)+')');rg.addColorStop(1,'rgba(170,190,255,0)');
     ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1;ctx.fillStyle=rg;ctx.fillRect(bx-br,by-br,2*br,2*br);}
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  if(bB>.01)drawBank(t,dt,ctx,W,Hh,LI,se);
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+}
+// 岸：大石田の川岸に立って、西の山と流れを見る
+function drawBank(t,dt,ctx,W,Hh,LI,se){
+  const {GW,GH,pan,NC,FOV,bk,oi,wx,lt}=M,q=Math.min(1,Math.sqrt(M.qO/55)),yH=Hh*.44,yB=Hh*(.90+.035*q),VS=W/(2*Math.tan(FOV/2))*7;
+  const ox=oi%GW,oy=(oi/GW)|0,dl=Math.hypot(lt.x-ox,lt.y-oy)/(GW*.45),fl=LI*(.25+.75/(1+dl*dl));
+  // その場の雨の強さ（前線・野分が大石田の上にあるとき）
+  let rain=0;if(wx.vF>-1){const d=(oy/GH-wx.vF)/.12;rain=Math.exp(-d*d);}else if(wx.tcx>=0){const d=Math.hypot(wx.tcx-ox,wx.tcy-oy)/(.2*GW);rain=Math.exp(-d*d);}
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=bB;
+  let g=ctx.createLinearGradient(0,0,0,yH);g.addColorStop(0,'#02040a');g.addColorStop(1,'rgb('+Math.round(9+90*fl)+','+Math.round(20+100*fl)+','+Math.round(36+120*fl)+')');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,yH+2);
+  const sn=M.SN,lay=[[2,[13,24,41],[60,110,70]],[1,[8,16,29],[40,82,50]],[0,[4,9,16],[22,50,30]]];
+  for(const [li,c,cf] of lay){const p=pan[li];ctx.beginPath();ctx.moveTo(0,yH+2);
+    for(let k=0;k<NC;k++)ctx.lineTo(k/(NC-1)*W,yH-p[k]*VS);ctx.lineTo(W,yH+2);ctx.closePath();
+    ctx.fillStyle='rgb('+Math.round(c[0]+(cf[0]-c[0])*fl)+','+Math.round(c[1]+(cf[1]-c[1])*fl)+','+Math.round(c[2]+(cf[2]-c[2])*fl)+')';ctx.fill();
+    if(li>0&&sn>.02){ctx.beginPath();for(let k=0;k<NC;k++){const y=yH-p[k]*VS;if(k)ctx.lineTo(k/(NC-1)*W,y);else ctx.moveTo(0,y);}
+      ctx.strokeStyle='rgba(225,235,250,'+(Math.min(1,sn*1.4)*(li===2?.55:.3)).toFixed(3)+')';ctx.lineWidth=W*(li===2?.012:.007);ctx.lineJoin='round';ctx.stroke();}}
+  // 川面
+  g=ctx.createLinearGradient(0,yH,0,yB);g.addColorStop(0,'rgb('+Math.round(12+60*fl)+','+Math.round(30+80*fl+30*q)+','+Math.round(52+90*fl+40*q)+')');g.addColorStop(1,'rgb(2,7,14)');
+  ctx.fillStyle=g;ctx.fillRect(0,yH,W,Hh-yH);
+  ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+  const P=[new Path2D(),new Path2D(),new Path2D()];
+  for(const s of bk){const z=s.z,sp=(.03+.6*q)*(.2+.8*z*z)*(.7+.6*s.r);s.x+=sp*dt;if(s.x>1.15){s.x=-.15;s.z=Math.random();}
+    const y=yH+(yB-yH)*(.03+.97*Math.pow(z,1.7)),L=W*(.015+.16*q)*(.25+z);P[z<.33?0:z<.66?1:2].moveTo(s.x*W,y);P[z<.33?0:z<.66?1:2].lineTo(s.x*W-L,y);}
+  for(let b=0;b<3;b++){ctx.strokeStyle='rgba(150,205,255,'+((.07+.4*q)*(.35+.3*b)).toFixed(3)+')';ctx.lineWidth=Math.max(1,W*(.0012+.0016*b));ctx.stroke(P[b]);}
+  ctx.globalCompositeOperation='source-over';
+  // 手前の岸と葦
+  ctx.fillStyle='#010304';ctx.beginPath();ctx.moveTo(0,Hh);ctx.lineTo(0,yB);for(let k=0;k<=24;k++)ctx.lineTo(k/24*W,yB+Math.sin(k*1.7)*Hh*.004);ctx.lineTo(W,Hh);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#020607';ctx.lineWidth=Math.max(1,W*.003);ctx.beginPath();
+  for(let i=0;i<34;i++){const x=((i*.6180339)%1)*W,hh=Hh*(.03+.05*((i*.37)%1)),sw=Math.sin(t*1.2+i)*W*(.006+.012*rain);ctx.moveTo(x,yB+Hh*.01);ctx.quadraticCurveTo(x+sw*.3,yB-hh*.5,x+sw,yB-hh);}
+  ctx.stroke();
+  // 雨と雪
+  if(rain>.03){ctx.strokeStyle='rgba(190,210,235,'+(.22*bB).toFixed(3)+')';ctx.lineWidth=Math.max(1,W*.0016);ctx.beginPath();
+    for(let k=Math.round(260*rain);k>0;k--){const x=Math.random()*W*1.1,y=Math.random()*Hh,l=Hh*(.03+.03*Math.random());ctx.moveTo(x,y);ctx.lineTo(x-l*.22,y+l);}ctx.stroke();}
+  if(se===3||(se===0&&sn>.5)){ctx.fillStyle='rgba(235,240,250,.6)';ctx.beginPath();
+    for(let i=0;i<90;i++){const a=(i*.754877)%1,b=(i*.569840)%1,x=((a+t*.012*(b-.5)+Math.sin(t*.4+i)*.01)%1+1)%1*W,y=((b+t*(.03+.04*a))%1)*Hh,r=W*(.002+.003*a);ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,6.2832);}ctx.fill();}
+  ctx.font=Math.round(W*.032)+'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';ctx.textAlign='right';ctx.textBaseline='alphabetic';
+  ctx.fillStyle='rgba(232,236,242,.42)';ctx.fillText('大石田　'+['雪解','梅雨','野分','雪'][se],W*.955,Hh-W*.085);
 }
 
-const ASP=723/400;
+const ASP=723/400;let LQ=false,slowN=0,ema=16;
 function resize(){
-  const dpr=Math.min(devicePixelRatio||1,1.5),cw=Math.min(innerWidth,innerHeight/ASP),ch=cw*ASP,l=(innerWidth-cw)/2,tp=(innerHeight-ch)/2;
+  const dpr=LQ?1:Math.min(devicePixelRatio||1,1.5),cw=Math.min(innerWidth,innerHeight/ASP),ch=cw*ASP,l=(innerWidth-cw)/2,tp=(innerHeight-ch)/2;
   c2.style.width=cw+'px';c2.style.height=ch+'px';c2.style.left=l+'px';c2.style.top=tp+'px';cap.style.left=l+'px';cap.style.width=cw+'px';
   ku.style.left=(l+cw*.87-14)+'px';bar.style.left=(l+16)+'px';ex.style.left=(l+8)+'px';
   const cr=document.getElementById('cr');cr.style.left=l+'px';cr.style.width=(cw-8)+'px';
@@ -285,23 +346,29 @@ function resize(){
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(resize,200);});
 const ptr=e=>{if(e.type==='pointerdown'||e.buttons||e.pointerType==='touch')rainAt(e.clientX,e.clientY);};
 c2.addEventListener('pointerdown',ptr);c2.addEventListener('pointermove',ptr);
-wb.addEventListener('click',()=>{mode=1-mode;wb.textContent=mode?'早し':'涼し';wb.classList.toggle('h',mode===1);
-  if(mode===1&&M){newBoat();boat.x=boat.c%M.GW+.5;boat.y=((boat.c/M.GW)|0)+.5;}});
-const mu=document.getElementById('mu'),au=document.getElementById('au');let muOn=false,muV=0,AC=null,flt=null,thN=null;
+const w0b=document.getElementById('w0');
+function setMode(m){mode=m;wb.textContent=m===1?'早し':'涼し';wb.classList.toggle('h',m===1);wb.classList.toggle('on',m!==0);w0b.classList.toggle('on',m===0);
+  if(m===1&&M){newBoat();boat.x=boat.c%M.GW+.5;boat.y=((boat.c/M.GW)|0)+.5;}}
+wb.addEventListener('click',()=>setMode(mode===2?1:2));w0b.addEventListener('click',()=>setMode(0));
+const mu=document.getElementById('mu'),au=document.getElementById('au');let muOn=false,muV=0,AC=null,flt=null,thN=null,bus=null,recPCM=null;
 // 音を流れにつなぐ：水が少ないとこもり、流れが増える（舟が速くなる）とひらく。雷には低い音を足す
 function audioGraph(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();const src=AC.createMediaElementSource(au);
-    flt=AC.createBiquadFilter();flt.type='lowpass';flt.frequency.value=700;flt.Q.value=.5;src.connect(flt);flt.connect(AC.destination);
+    flt=AC.createBiquadFilter();flt.type='lowpass';flt.frequency.value=700;flt.Q.value=.5;bus=AC.createGain();src.connect(flt);flt.connect(bus);bus.connect(AC.destination);
+    // 録画用の取り出し口：鳴っている音をそのまま溜める
+    try{const tap=AC.createScriptProcessor(4096,2,2),z=AC.createGain();z.gain.value=0;bus.connect(tap);tap.connect(z);z.connect(AC.destination);
+      tap.onaudioprocess=e=>{if(!recPCM)return;const b=e.inputBuffer;recPCM.L.push(new Float32Array(b.getChannelData(0)));recPCM.R.push(new Float32Array(b.getChannelData(b.numberOfChannels>1?1:0)));recPCM.n+=b.length;};}catch(_){}
     const n=Math.floor(AC.sampleRate*3),b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let v=0;
     for(let i=0;i<n;i++){v=v*.985+(Math.random()*2-1)*.12;d[i]=v;}thN=b;}catch(_){flt=null;}}
 function audioTick(){if(!flt||!M)return;let a;
   if(mode===1&&boat.c>=0){const c=M.route[Math.min(M.route.length-1,boat.s|0)];a=boat.wait>0?.2:Math.min(1,.25+.75*M.vel[c]/(M.rv0*1.6));}
+  else if(mode===2)a=Math.min(1,.15+.85*Math.sqrt(M.qO/55));
   else a=Math.min(1,M.flow/.2);
   try{flt.frequency.setTargetAtTime(520*Math.pow(34,a),AC.currentTime,.5);}catch(_){}
   if(M.thunder){const th=M.thunder;M.thunder=null;if(muOn&&thN)try{
       const s=AC.createBufferSource();s.buffer=thN;s.playbackRate.value=.65+Math.random()*.5;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=170;
       const g=AC.createGain(),t=AC.currentTime;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.9*muV,t+.07);g.gain.exponentialRampToValueAtTime(.22*muV+.0001,t+.6);g.gain.exponentialRampToValueAtTime(.0001,t+2.7);
       s.connect(lp);lp.connect(g);let o=g;if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,th.x||0));g.connect(p);o=p;}
-      o.connect(AC.destination);s.start(t,Math.random()*.3);s.stop(t+2.9);}catch(_){}}}
+      o.connect(bus||AC.destination);s.start(t,Math.random()*.3);s.stop(t+2.9);}catch(_){}}}
 mu.addEventListener('click',()=>{muOn=!muOn;mu.classList.toggle('on',muOn);mu.setAttribute('aria-pressed',muOn);
   mu.textContent=muOn?'♪ 音 ON':'♪ 音';
   if(muOn){audioGraph();if(AC)try{AC.resume();}catch(_){}au.volume=muV;const p=au.play();if(p&&p.catch)p.catch(()=>{muOn=false;mu.classList.remove('on');mu.textContent='♪ 音';});}});
@@ -317,11 +384,11 @@ document.addEventListener('fullscreenchange',()=>{if(imFs&&!document.fullscreenE
 // 録画：画面（句を含む）と音楽を動画にして保存
 const rb=document.getElementById('rec');let recOn=false,recd=null,recT0=0,recIv=0,dl=null;
 function drawKu(){const ctx=c2.getContext('2d'),s=KU.s,fs=19*s,x=(KU.x+10)*s,y0=KU.y*s+fs*.6;
-  const a='五月雨をあつめて',w=mode?'早し':'涼し',b='最上川',str=a+w+b;
+  const a='五月雨をあつめて',w=mode===1?'早し':'涼し',b='最上川',str=a+w+b;
   ctx.save();ctx.font=fs+'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.shadowColor='#000';ctx.shadowBlur=8*s;
   for(let i=0;i<str.length;i++){const inW=i>=a.length&&i<a.length+2;
-    ctx.fillStyle=inW?(mode?'#ffe9c0':'#fff'):'rgba(232,236,242,.82)';ctx.fillText(str[i],x,y0+i*fs*1.32+(i>=a.length?8*s:0)+(i>=a.length+2?8*s:0));}
+    ctx.fillStyle=(inW&&mode!==0)?(mode===1?'#ffe9c0':'#fff'):(i>=4&&i<8&&mode===0)?'#fff':'rgba(232,236,242,.82)';ctx.fillText(str[i],x,y0+i*fs*1.32+(i>=a.length?8*s:0)+(i>=a.length+2?8*s:0));}
   ctx.restore();}
 const REC='● 録画';let wc=null;
 function recUi(on){recOn=on;document.body.classList.toggle('rc',on);rb.classList.toggle('on',on);
@@ -343,22 +410,18 @@ async function wcStart(){
     const c={codec,width:W,height:H,bitrate:6e6,framerate:30,avc:{format:'avc'}};
     try{const s=await VideoEncoder.isConfigSupported(c);if(s&&s.supported){cfg=c;break;}}catch(_){}}
   if(!cfg)return false;
-  let acfg=null,pcm=null;
-  if(muOn&&window.AudioEncoder&&window.AudioData){try{
-      let c=null;for(const cd of ['mp4a.40.2','opus']){const t={codec:cd,sampleRate:48000,numberOfChannels:2,bitrate:160000};
-        try{const s=await AudioEncoder.isConfigSupported(t);if(s&&s.supported){c=t;break;}}catch(_){}}
-      if(c){const ab=await (await fetch('music.mp3')).arrayBuffer();
-        const oc=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(2,1,48000);
-        pcm=await new Promise((res,rej)=>{const p=oc.decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej);});acfg=c;}
-    }catch(_){acfg=null;pcm=null;}}
+  let acfg=null;const sr=AC?AC.sampleRate:48000;
+  if(muOn&&AC&&bus&&window.AudioEncoder&&window.AudioData){
+    for(const cd of ['mp4a.40.2','opus']){const t={codec:cd,sampleRate:sr,numberOfChannels:2,bitrate:160000};
+      try{const s=await AudioEncoder.isConfigSupported(t);if(s&&s.supported){acfg=t;break;}}catch(_){}}}
   const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H},
-    audio:acfg?{codec:acfg.codec==='opus'?'opus':'aac',numberOfChannels:2,sampleRate:48000}:undefined,fastStart:'in-memory',firstTimestampBehavior:'offset'});
-  const w={muxer,acfg,pcm,W,H,n:0,lastT:-1e9,err:null,stopping:false,t0:0,a0:0,enc:null};
+    audio:acfg?{codec:acfg.codec==='opus'?'opus':'aac',numberOfChannels:2,sampleRate:sr}:undefined,fastStart:'in-memory',firstTimestampBehavior:'offset'});
+  const w={muxer,acfg,sr,W,H,n:0,lastT:-1e9,err:null,stopping:false,t0:0,enc:null};
   w.enc=new VideoEncoder({output:(ch,meta)=>{try{
       if(ch.duration>0)muxer.addVideoChunk(ch,meta);
       else{const d=new Uint8Array(ch.byteLength);ch.copyTo(d);muxer.addVideoChunkRaw(d,ch.type,ch.timestamp,33333,meta);}
     }catch(e){w.err=e;}},error:e=>{w.err=e;}});
-  w.enc.configure(cfg);w.t0=performance.now();w.a0=au.currentTime||0;wc=w;return true;
+  w.enc.configure(cfg);w.t0=performance.now();if(acfg)recPCM={L:[],R:[],n:0};wc=w;return true;
 }
 function wcFrame(){const w=wc;if(!w||w.stopping)return;
   if(w.err||c2.width!==w.W||c2.height!==w.H){recStop();return;}
@@ -366,14 +429,14 @@ function wcFrame(){const w=wc;if(!w||w.stopping)return;
   try{const vf=new VideoFrame(c2,{timestamp:ts,duration:33333});w.enc.encode(vf,{keyFrame:w.n%60===0});vf.close();w.n++;w.lastT=ts;}catch(e){w.err=e;}}
 async function wcStop(){const w=wc;w.stopping=true;const dur=(performance.now()-w.t0)/1000;
   try{await w.enc.flush();w.enc.close();}catch(_){}
-  if(w.acfg&&w.pcm){let ac=0;try{
-      const ae=new AudioEncoder({output:(ch,meta)=>{w.muxer.addAudioChunk(ch,meta);ac++;},error:()=>{}});ae.configure(w.acfg);
-      const buf=w.pcm,L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L,len=buf.length,total=Math.floor(dur*48000),B=4800;
-      let pos=Math.floor(w.a0*48000)%len;
-      for(let off=0;off<total;off+=B){const n=Math.min(B,total-off),d=new Float32Array(n*2);
-        for(let i=0;i<n;i++){const p=(pos+i)%len;d[i]=L[p]*.85;d[n+i]=R[p]*.85;}pos=(pos+n)%len;
-        const ad=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(off/48000*1e6),data:d});
-        ae.encode(ad);ad.close();if(ae.encodeQueueSize>20)await new Promise(r=>setTimeout(r,10));}
+  const pcm=recPCM;recPCM=null;
+  if(w.acfg&&pcm&&pcm.n>0){try{
+      const ae=new AudioEncoder({output:(ch,meta)=>{w.muxer.addAudioChunk(ch,meta);},error:()=>{}});ae.configure(w.acfg);
+      const total=Math.min(pcm.n,Math.floor(dur*w.sr));let off=0;
+      for(let k=0;k<pcm.L.length&&off<total;k++){const L=pcm.L[k],R=pcm.R[k],n=Math.min(L.length,total-off),d=new Float32Array(n*2);
+        d.set(L.subarray(0,n),0);d.set(R.subarray(0,n),n);
+        const ad=new AudioData({format:'f32-planar',sampleRate:w.sr,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(off/w.sr*1e6),data:d});
+        ae.encode(ad);ad.close();off+=n;if(ae.encodeQueueSize>20)await new Promise(r=>setTimeout(r,10));}
       await ae.flush();ae.close();}catch(_){}}
   wc=null;w.muxer.finalize();return new Blob([w.muxer.target.buffer],{type:'video/mp4'});
 }
@@ -411,6 +474,7 @@ hintTm=setTimeout(()=>{document.getElementById('hint').style.opacity=0;},20000);
 let last=performance.now(),tt=0;
 function frame(){
   const pn=performance.now(),dt=Math.min((pn-last)/1000,.1);last=pn;tt+=dt;
+  ema+=(dt*1000-ema)*.05;if(!LQ&&!recOn&&tt>5){if(ema>32){if(++slowN>100){LQ=true;resize();}}else slowN=0;}
   if(!M&&DEM)buildM(DEM);if(M){drawM(tt,dt);audioTick();if(recOn){drawKu();wcFrame();}}requestAnimationFrame(frame);
 }
 // 標高は dem.json に base64 で入れてある（16ビット・リトルエンディアン）

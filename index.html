@@ -20,6 +20,14 @@
   body.im #cr{display:none}
   #cap{position:fixed;top:16px;pointer-events:none;text-shadow:0 1px 8px #000;padding:0 18px;box-sizing:border-box}
   #cap h1{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:24px;font-weight:400;margin:0 0 5px;letter-spacing:.05em}
+  #hp{pointer-events:auto;font:11px sans-serif;font-style:normal;vertical-align:middle;margin-left:10px;width:22px;height:22px;border-radius:50%;padding:0;
+    color:rgba(232,236,242,.75);background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.3);cursor:pointer}
+  #hp.on{color:#0a0e16;background:rgba(232,236,242,.88)}
+  #doc{pointer-events:auto;display:inline-block;max-width:72%;box-sizing:border-box;margin-top:8px;padding:10px 14px;font-size:11.5px;line-height:1.75;letter-spacing:.08em;
+    color:rgba(232,236,242,.88);background:rgba(4,8,14,.72);border:1px solid rgba(255,255,255,.14);border-radius:8px;text-shadow:none;cursor:pointer}
+  #doc[hidden]{display:none}
+  #doc dl{display:grid;grid-template-columns:auto 1fr;gap:0 12px;margin:4px 0}
+  #doc dt{color:#fff}#doc dd{margin:0;opacity:.8}
   #cap p{font-size:11.5px;margin:0;opacity:.7;letter-spacing:.08em;line-height:1.7;transition:opacity 2s}
   #ku{position:fixed;top:30%;writing-mode:vertical-rl;font-size:19px;letter-spacing:.32em;white-space:nowrap;
     text-shadow:0 0 10px #000,0 0 4px #000;color:rgba(232,236,242,.82);pointer-events:none}
@@ -33,7 +41,7 @@
     background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:9px 16px;cursor:pointer}
   #bar button.on{color:#0a0e16;background:rgba(232,236,242,.88);border-color:transparent}
   #rec.on{background:#d8433a;color:#fff}
-  #rec[hidden]{display:none}
+  #rec[hidden],#ph[hidden]{display:none}
   #ex{position:fixed;bottom:14px;width:40px;height:40px;border-radius:50%;border:0;background:none;color:rgba(255,255,255,.28);
     font-size:18px;display:none;cursor:pointer}
   body.im #cap,body.im #bar{display:none}
@@ -43,10 +51,15 @@
 </head>
 <body>
 <canvas id="c2"></canvas>
-<div id="cap"><h1>Samidare</h1>
-<p id="hint">「涼し」に触れると「早し」に変わる。「最上川」に触れると岸に立つ。<br>指やマウスで画面をなぞると、なぞった所に雨が降る。</p></div>
+<div id="cap"><h1>Samidare<button id="hp" aria-label="説明を開く" aria-expanded="false">？</button></h1>
+<p id="hint">句に触れると景色が変わる。なぞると雨が降る。</p>
+<div id="doc" hidden>「涼し」に触れると「早し」に、「最上川」に触れると岸へ。<br>なぞった所に雨が降る。
+<dl><dt>白</dt><dd>雪しろ（春）</dd><dt>緑</dt><dd>田の水（梅雨）</dd><dt>茶</dt><dd>濁り（野分）</dd></dl>
+ごくたまに
+<dl><dt>紅</dt><dd>紅花</dd><dt>黒</dt><dd>墨</dd><dt>銀</dt><dd>鮭（秋）</dd></dl>
+見られたら、いいことがある。</div></div>
 <div id="ku">五月雨をあつめて<button id="w" aria-label="涼し（全体）と早し（一粒の旅）を切り替える">涼し</button><button id="w2" aria-label="最上川：大石田の岸から見る">最上川</button></div>
-<div id="bar"><button id="mu" aria-pressed="false">♪ 音</button><button id="rec" hidden>● 録画</button><button id="im">没入</button></div>
+<div id="bar"><button id="mu" aria-pressed="false">♪ 音</button><button id="ph" hidden>◎ 静止画</button><button id="rec" hidden>● 録画</button><button id="im">没入</button></div>
 <div id="cr">標高：国土地理院 標高タイルを加工</div>
 <button id="ex" aria-label="没入をやめる">×</button>
 <audio id="au" src="music.mp3" loop preload="none"></audio>
@@ -135,15 +148,26 @@ function buildM(D){
   const names=[['大石田',oi,3,-4],['本合海',route[0],-3,4],['古口',route[Math.round(.375*(route.length-1))],3,4],['仙人堂',route[Math.round(.58*(route.length-1))],-3,-4],
     ['白糸の滝',route[Math.round(.86*(route.length-1))],3,5],['清川',route[route.length-1],3,-4],['酒田',outlet,4,5]];
   const bk=[];for(let i=0;i<170;i++)bk.push({x:Math.random(),z:Math.random(),r:Math.random()});
+  // 色の違う水のための下ごしらえ：田（低くて平らな所）、上流へたどる道（鮭）、紅花の出る所
+  const paddy=new Uint8Array(N),up1=new Int32Array(N).fill(-1),up2=new Int32Array(N).fill(-1);
+  for(let y=1;y<GH-1;y++)for(let x=1;x<GW-1;x++){const i=y*GW+x;if(sea[i]||H0[i]>300)continue;let lo=1e9,hi=-1e9;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const v=H0[i+dy*GW+dx];if(v<lo)lo=v;if(v>hi)hi=v;}if(hi-lo<6)paddy[i]=1;}
+  for(let c=0;c<N;c++){if(sea[c])continue;const d=down[c];if(d<0||sea[d])continue;
+    if(up1[d]<0||acc[c]>acc[up1[d]]){up2[d]=up1[d];up1[d]=c;}else if(up2[d]<0||acc[c]>acc[up2[d]])up2[d]=c;}
+  const redCell=cellOf(38.42,140.31);
   const mk=(w,h)=>{const o=document.createElement('canvas');o.width=w;o.height=h;const x=o.getContext('2d');return [o,x,x.createImageData(w,h)];};
   const gw=Math.ceil(GW/4),gh=Math.ceil(GH/4);
   const [off,octx,img]=mk(GW,GH),[goff,gctx,gimg]=mk(gw,gh);
   const NP=12000,pc=new Int32Array(NP).fill(-1),pf=new Float32Array(NP);
   M={GW,GH,N,gw,gh,down,vel,rv,sea,wide,col,dep,base,off,octx,img,goff,gctx,gimg,glow:new Float32Array(gw*gh),
      trail:new Float32Array(N),pc,pf,NP,pi:0,seaA,seaP,NS:4000,si:0,sx:new Float32Array(4000),sy:new Float32Array(4000),svx:new Float32Array(4000),svy:new Float32Array(4000),sl:new Float32Array(4000),
-     K,gxh,gyh,elv,lt:{t0:-9,x:0,y:0,next:5},acc,on,len,inB,outlet,route,rv0,bs:(route.length-1)/(16*60),mem:new Float32Array(N),flow:0,thunder:null,SN:0,snow:new Float32Array(N),wx:{se:1,vF:-9,tcx:-1,tcy:-1},qO:0,oi,pan,NC,FOV,bk,names};
+     K,gxh,gyh,elv,lt:{t0:-9,x:0,y:0,next:5},acc,on,len,inB,outlet,route,rv0,bs:(route.length-1)/(16*60),mem:new Float32Array(N),flow:0,thunder:null,SN:0,snow:new Float32Array(N),wx:{se:1,vF:-9,tcx:-1,tcy:-1},qO:0,oi,pan,NC,FOV,bk,names,
+     pt:new Uint8Array(NP),sty:new Uint8Array(4000),cR:new Float32Array(N),cG:new Float32Array(N),cB:new Float32Array(N),ink:new Float32Array(N),
+     paddy,up1,up2,redCell,nextRed:20,red:0,nextInk:46,inkN:0,sal:[],salN:0,salT:0};
 }
-function spawnM(c){if(c<0||c>=M.N||M.sea[c])return;M.pc[M.pi]=c;M.pf[M.pi]=0;M.pi=(M.pi+1)%M.NP;M.trail[c]+=M.dep[c]*.55;}
+// 水の種類：0 ふつう／1 雪しろ（白）／2 濁り（茶）／3 田の水（緑）／4 紅花（紅）／5 墨（黒＝光を消す）
+const TC=[0,0,0, 235,240,246, 165,112,60, 60,175,105, 255,45,70, 0,0,0];
+function spawnM(c,ty){if(c<0||c>=M.N||M.sea[c])return;M.pc[M.pi]=c;M.pf[M.pi]=0;M.pt[M.pi]=ty|0;M.pi=(M.pi+1)%M.NP;if(!ty)M.trail[c]+=M.dep[c]*.55;}
 let mode=0,mB=0,bB=0;                  // 0 = あつめて（全体）, 1 = 早し（舟）, 2 = 涼し（岸）
 const boat={c:-1,f:0,wait:0,x:0,y:0,tx:0,ty:0};
 // 早し：最上川の流域のどこか遠い斜面に落ちた一粒に乗る
@@ -171,22 +195,42 @@ function drawM(t,dt){
   if(se===1){ // 梅雨前線：南から北へ抜け、しばらく止む
     const cyc=sp*38;vF=cyc<28?1.08-1.2*(cyc/28):-9;
     for(let k=rnd((vF>-1?480:16)*dt);k>0;k--){const g=(Math.random()+Math.random()+Math.random()-1.5)*.11;
-      const v=vF>-1?vF+g:Math.random(),y=Math.floor(v*GH),x=Math.floor(Math.random()*GW);if(y>=0&&y<GH)spawnM(y*GW+x);}
+      const v=vF>-1?vF+g:Math.random(),y=Math.floor(v*GH),x=Math.floor(Math.random()*GW);if(y>=0&&y<GH){const c=y*GW+x;spawnM(c,M.paddy[c]&&Math.random()<.7?3:0);}}
   }else if(se===2){ // 野分：南西から北東へ、雨の塊が駆け抜ける
     if(sp<.62){const q=sp/.62;tcx=(.12+.86*q)*GW;tcy=(1.08-1.18*q)*GH;
       for(let k=rnd(820*dt);k>0;k--){const a=Math.random()*6.283,r=Math.abs(Math.random()+Math.random()+Math.random()-1.5)*.2*GW;
-        const x=Math.round(tcx+Math.cos(a)*r),y=Math.round(tcy+Math.sin(a)*r);if(x>=0&&y>=0&&x<GW&&y<GH)spawnM(y*GW+x);}}
+        const x=Math.round(tcx+Math.cos(a)*r),y=Math.round(tcy+Math.sin(a)*r);if(x>=0&&y>=0&&x<GW&&y<GH)spawnM(y*GW+x,2);}}
     else for(let k=rnd(16*dt);k>0;k--)spawnM((Math.random()*N)|0);
   }else if(se===3)for(let k=rnd(3*dt);k>0;k--)spawnM((Math.random()*N)|0); // 雪：ほとんど流れない
   // 雪は冬に積もり、積もった分だけ解けて水になる（低い所から先に解け、高い山には夏まで残る）
   const snow=M.snow,snAcc=se===3?dt*.095:0,snMelt=dt*(se===0?.5+.9*sp:se===3?0:1);let snSum=0;M.wx.se=se;M.wx.vF=vF;M.wx.tcx=tcx;M.wx.tcy=tcy;
   if(mode===1){let e=64*dt;e=Math.floor(e)+(Math.random()<e%1?1:0);for(let k=0;k<e;k++)spawnM((Math.random()*N)|0);}
+  // ごくたまに：紅花の紅が村山から、墨の一滴が大石田から流れる
+  if(t>M.nextRed){M.red=18;M.nextRed=t+48+Math.random()*30;}
+  if(M.red>0){M.red--;spawnM(M.redCell,4);}
+  if(t>M.nextInk&&M.qO>12){M.inkN=10;M.nextInk=t+75+Math.random()*40;}
+  if(M.inkN>0){M.inkN--;spawnM(M.oi,5);}
+  // 秋：鮭だけが河口から上る
+  {const sal=M.sal,acc=M.acc,up1=M.up1,up2=M.up2;
+    if(se===1)M.salN=0;
+    if(se===2&&sp>.3&&M.salN<9){M.salT+=dt;if(M.salT>2.4){M.salT=0;M.salN++;const c=M.outlet;sal.push({c,n:up1[c],f:0,a:0,life:1});}}
+    for(let i=sal.length-1;i>=0;i--){const s=sal[i];
+      if(s.n<0||acc[s.c]<140){s.life-=dt*.7;if(s.life<=0){sal.splice(i,1);}continue;}
+      s.a=Math.min(1,s.a+dt*2);s.f+=.5*K*st;
+      while(s.f>=1&&s.n>=0){s.f-=1;s.c=s.n;const u1=up1[s.c],u2=up2[s.c];
+        s.n=u1<0?-1:(u2>=0&&acc[u2]>500&&Math.random()<acc[u2]/(acc[u1]+acc[u2]))?u2:u1;}}}
   let alive=0;
-  for(let i=0;i<NP;i++){let c=pc[i];if(c<0)continue;alive++;pf[i]+=vel[c]*st;
+  const pt=M.pt,sty=M.sty,cR=M.cR,cG=M.cG,cB=M.cB,ink=M.ink,rvv=M.rv;
+  for(let i=0;i<NP;i++){let c=pc[i];if(c<0)continue;alive++;pf[i]+=vel[c]*st;let ty=pt[i];
     while(pf[i]>=1){pf[i]-=1;c=down[c];if(c<0)break;
-      if(sea[c]){const k=M.si;M.si=(k+1)%NS;sx[k]=c%GW;sy[k]=(c/GW)|0;
+      if(sea[c]){const k=M.si;M.si=(k+1)%NS;sx[k]=c%GW;sy[k]=(c/GW)|0;sty[k]=ty;
         svx[k]=-(.5+Math.random()*.6)*K;svy[k]=(Math.random()-.5)*.3*K;sl[k]=5+Math.random()*3;c=-1;break;}
-      trail[c]+=dep[c];if(wide[c]){trail[c-1]+=.3;trail[c+1]+=.3;trail[c-GW]+=.3;trail[c+GW]+=.3;}}
+      if(ty===3&&wide[c]){ty=0;pt[i]=0;}                    // 田の水は本流に入ると混ざって見えなくなる
+      if(ty===0||(ty===2&&rvv[c]<.25)){trail[c]+=dep[c];if(wide[c]){trail[c-1]+=.3;trail[c+1]+=.3;trail[c-GW]+=.3;trail[c+GW]+=.3;}}
+      else if(ty===5){ink[c]+=1.4;if(wide[c]){ink[c-1]+=1;ink[c+1]+=1;ink[c-GW]+=1;ink[c+GW]+=1;}}
+      else{const a=dep[c]*(ty===4?2.2:1),R=TC[ty*3]*a,G=TC[ty*3+1]*a,B=TC[ty*3+2]*a;cR[c]+=R;cG[c]+=G;cB[c]+=B;
+        if(wide[c]){const w=.55;cR[c-1]+=R*w;cG[c-1]+=G*w;cB[c-1]+=B*w;cR[c+1]+=R*w;cG[c+1]+=G*w;cB[c+1]+=B*w;
+          cR[c-GW]+=R*w;cG[c-GW]+=G*w;cB[c-GW]+=B*w;cR[c+GW]+=R*w;cG[c+GW]+=G*w;cB[c+GW]+=B*w;}}}
     pc[i]=c;}
   M.flow+=(alive/NP-M.flow)*(1-Math.pow(.97,st));M.qO+=(trail[M.oi]-M.qO)*(1-Math.pow(.96,st));
   // 河口から海へ：沖へ出て、北へ流される
@@ -195,7 +239,7 @@ function drawM(t,dt){
     sx[k]+=(svx[k]+(Math.random()-.5)*.6*K)*st;sy[k]+=(svy[k]+(Math.random()-.5)*.6*K)*st;
     const xi=Math.round(sx[k]),yi=Math.round(sy[k]);if(xi<0||yi<0||xi>=GW||yi>=GH){sl[k]=0;continue;}
     const c=yi*GW+xi;if(!sea[c]){sx[k]-=1.5;continue;}
-    trail[c]+=.3*Math.min(1,sl[k]/4);}
+    const a=.3*Math.min(1,sl[k]/4),ty=sty[k];if(ty===0||ty===5)trail[c]+=a;else{cR[c]+=TC[ty*3]*a*.6;cG[c]+=TC[ty*3+1]*a*.6;cB[c]+=TC[ty*3+2]*a*.6;}}
   // 一粒の雨に乗って、斜面から河口まで。速さは水そのもの
   if(mode===1||mB>0){
     if(boat.c<0){newBoat();boat.x=boat.c%GW+.5;boat.y=((boat.c/GW)|0)+.5;}
@@ -219,7 +263,7 @@ function drawM(t,dt){
   if(la>=0&&la<1.3){LI=Math.exp(-la*8);if(la>.14)LI+=.8*Math.exp(-(la-.14)*10);if(la>.32)LI+=.4*Math.exp(-(la-.32)*12);if(LI<.01)LI=0;}
   const lx=lt.x,ly=lt.y,R2=GW*GW*.3,hk=15;
   // 画素：地形は描かない。水が通った跡だけが残る
-  const d=img.data,dec=Math.pow(.9,st),decM=Math.pow(.99994,st);glow.fill(0);
+  const d=img.data,dec=Math.pow(.9,st),decM=Math.pow(.99994,st),decI=Math.pow(.95,st);glow.fill(0);
   const tR=.6+.55*mB,tG=.9+.15*mB,tB=1.2-.3*mB;
   for(let y=0,i=0;y<GH;y++){const gr=(y>>2)*gw;for(let x=0;x<GW;x++,i++){
     let tr=trail[i]*dec;trail[i]=tr;const j=i*4,k=i*3;let r0,g0,b0;
@@ -227,15 +271,19 @@ function drawM(t,dt){
       if(LI>0){const dx=lx-x,dy=ly-y,f=LI/(1+(dx*dx+dy*dy)/R2);r0+=10*f;g0+=16*f;b0+=26*f;}}
     else{let m=mem[i];if(tr>.02){m+=tr*.012*st;if(m>1)m=1;}m*=decM;mem[i]=m;const q=Math.sqrt(m);r0=1+q*11;g0=2+q*19;b0=4+q*31;
       {let s=snow[i];if(snAcc>0){const w=elv[i]-.15;if(w>0)s+=snAcc*w;}
-        if(s>0){if(snMelt>0){const e1=1-elv[i];let dm=snMelt*(.018+.2*e1*e1);if(dm>s)dm=s;s-=dm;if(Math.random()<dm*.16)spawnM(i);}
+        if(s>0){if(snMelt>0){const e1=1-elv[i];let dm=snMelt*(.018+.2*e1*e1);if(dm>s)dm=s;s-=dm;if(Math.random()<dm*.16)spawnM(i,1);}
           snSum+=s;const a=(s>1?1:s)*58;r0+=a*.86;g0+=a*.93;b0+=a;}snow[i]=s;}
       if(LI>0){const dx=lx-x,dy=ly-y,d2=dx*dx+dy*dy;let sh=.28+hk*(gxh[i]*dx+gyh[i]*dy)/Math.sqrt(d2+30);
         if(sh>0){if(sh>1.3)sh=1.3;const f=LI*sh*(.4+.6*elv[i])/(1+d2/R2);const ev=elv[i];r0+=(60+110*ev)*f*1.5;g0+=(150+60*ev)*f*1.5;b0+=(72+50*ev)*f*1.5;}}}
     if(tr>.02)glow[gr+(x>>2)]+=tr;if(tr>1.5)tr=1.5;
-    d[j]=r0+col[k]*tr*tR;d[j+1]=g0+col[k+1]*tr*tG;d[j+2]=b0+col[k+2]*tr*tB;d[j+3]=255;}}
+    r0+=col[k]*tr*tR;g0+=col[k+1]*tr*tG;b0+=col[k+2]*tr*tB;
+    let ar=cR[i];if(ar>0){let ag=cG[i]*dec,ab=cB[i]*dec;ar*=dec;if(ar+ag+ab<.5){ar=ag=ab=0;}cR[i]=ar;cG[i]=ag;cB[i]=ab;
+      const mx=ar>ag?(ar>ab?ar:ab):(ag>ab?ag:ab);if(mx>235){const f=235/mx;ar*=f;ag*=f;ab*=f;}r0+=ar;g0+=ag;b0+=ab;}
+    let ik=ink[i];if(ik>0){ik*=decI;if(ik<.01)ik=0;ink[i]=ik;const f=ik>1?0:1-ik;r0*=f;g0*=f;b0*=f;glow[gr+(x>>2)]-=ik*8;}
+    d[j]=r0;d[j+1]=g0;d[j+2]=b0;d[j+3]=255;}}
   M.SN=Math.min(1,snSum/(N*.16));
   M.octx.putImageData(img,0,0);
-  const g=gimg.data;for(let i=0,n=gw*gh;i<n;i++){let s=glow[i]/9;if(s>1)s=1;const j=i*4;g[j]=(70+90*mB)*s;g[j+1]=(130+30*mB)*s;g[j+2]=(210-60*mB)*s;g[j+3]=255;}
+  const g=gimg.data;for(let i=0,n=gw*gh;i<n;i++){let s=glow[i]/9;if(s>1)s=1;else if(s<0)s=0;const j=i*4;g[j]=(70+90*mB)*s;g[j+1]=(130+30*mB)*s;g[j+2]=(210-60*mB)*s;g[j+3]=255;}
   M.gctx.putImageData(gimg,0,0);
   const W=c2.width,Hh=c2.height,ctx=c2.getContext('2d'),[rx,ry,rw,rh]=view(),sc=W/rw;
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
@@ -244,6 +292,13 @@ function drawM(t,dt){
     ctx.drawImage(M.off,rx,ry,rw,rh,-o,-o,W,Hh);ctx.drawImage(M.off,rx,ry,rw,rh,o,-o,W,Hh);ctx.drawImage(M.off,rx,ry,rw,rh,-o,o,W,Hh);ctx.drawImage(M.off,rx,ry,rw,rh,o,o,W,Hh);}
   else{if(mB>0){ctx.fillStyle='#000';ctx.fillRect(0,0,W,Hh);ctx.globalAlpha=1;}ctx.drawImage(M.off,rx,ry,rw,rh,0,0,W,Hh);}
   ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.75;ctx.drawImage(M.goff,rx/4,ry/4,rw/4,rh/4,0,0,W,Hh);
+  if(M.sal.length){ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+    for(const s of M.sal){const a=s.a*Math.min(1,s.life),cx=s.c%GW+.5,cy=((s.c/GW)|0)+.5;let x=cx,y=cy,hx=0,hy=-1;
+      if(s.n>=0){const nx=s.n%GW+.5,ny=((s.n/GW)|0)+.5;x+=(nx-cx)*s.f;y+=(ny-cy)*s.f;hx=nx-cx;hy=ny-cy;}
+      const px=(x-rx)*sc,py=(y-ry)*sc,r=Math.max(W*.0048,sc*.6),hl=Math.hypot(hx,hy)||1;
+      ctx.globalAlpha=a;ctx.strokeStyle='rgba(215,225,240,.55)';ctx.lineWidth=r*.9;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px-hx/hl*r*3.4,py-hy/hl*r*3.4);ctx.stroke();
+      ctx.fillStyle='rgb(240,244,250)';ctx.beginPath();ctx.arc(px,py,r,0,6.2832);ctx.fill();}
+    ctx.globalAlpha=1;}
   if(vF>-1&&mB<.98){const gy=(vF*GH-ry)/rh*Hh,hb=.16*Hh*GH/rh,gg=ctx.createLinearGradient(0,gy-hb,0,gy+hb);
     gg.addColorStop(0,'rgba(150,170,205,0)');gg.addColorStop(.5,'rgba(150,170,205,'+(.10*(1-mB)).toFixed(3)+')');gg.addColorStop(1,'rgba(150,170,205,0)');
     ctx.globalAlpha=1;ctx.fillStyle=gg;ctx.fillRect(0,gy-hb,W,2*hb);}
@@ -304,7 +359,8 @@ function drawBank(t,dt,ctx,W,Hh,LI,se){
   const P=[new Path2D(),new Path2D(),new Path2D()];
   for(const s of bk){const z=s.z,sp=(.03+.6*q)*(.2+.8*z*z)*(.7+.6*s.r);s.x+=sp*dt;if(s.x>1.15){s.x=-.15;s.z=Math.random();}
     const y=yH+(yB-yH)*(.03+.97*Math.pow(z,1.7)),L=W*(.015+.16*q)*(.25+z);P[z<.33?0:z<.66?1:2].moveTo(s.x*W,y);P[z<.33?0:z<.66?1:2].lineTo(s.x*W-L,y);}
-  for(let b=0;b<3;b++){ctx.strokeStyle='rgba(150,205,255,'+((.07+.4*q)*(.35+.3*b)).toFixed(3)+')';ctx.lineWidth=Math.max(1,W*(.0012+.0016*b));ctx.stroke(P[b]);}
+  const rd=Math.min(1,M.cR[oi]/160),ikk=Math.min(1,M.ink[oi]),sr=Math.round(150+105*rd),sg=Math.round(205-150*rd),sb=Math.round(255-175*rd);
+  for(let b=0;b<3;b++){ctx.strokeStyle='rgba('+sr+','+sg+','+sb+','+((.07+.4*q)*(.35+.3*b)*(1-.92*ikk)).toFixed(3)+')';ctx.lineWidth=Math.max(1,W*(.0012+.0016*b));ctx.stroke(P[b]);}
   ctx.globalCompositeOperation='source-over';
   // 手前の岸と葦
   ctx.fillStyle='#010304';ctx.beginPath();ctx.moveTo(0,Hh);ctx.lineTo(0,yB);for(let k=0;k<=24;k++)ctx.lineTo(k/24*W,yB+Math.sin(k*1.7)*Hh*.004);ctx.lineTo(W,Hh);ctx.closePath();ctx.fill();
@@ -378,6 +434,20 @@ function drawKu(){const ctx=c2.getContext('2d'),s=KU.s,fs=19*s,x=(KU.x+10)*s,y0=
     ctx.fillStyle=inW?(mode===1?'#ffe9c0':'#fff'):(i>=a.length+2&&mode===2)?'#fff':'rgba(232,236,242,.82)';ctx.fillText(str[i],x,y0+i*fs*1.32+(i>=a.length?8*s:0)+(i>=a.length+2?8*s:0));}
   ctx.restore();}
 const REC='● 録画';let wc=null;
+const hp=document.getElementById('hp'),doc=document.getElementById('doc');
+function docSet(on){doc.hidden=!on;hp.classList.toggle('on',on);hp.setAttribute('aria-expanded',on);}
+hp.addEventListener('click',e=>{e.stopPropagation();docSet(doc.hidden);});doc.addEventListener('click',()=>docSet(false));
+// 静止画：今の一コマに句と題を載せて PNG で保存する
+const pb=document.getElementById('ph');let shotReq=false,shotBusy=false;
+pb.addEventListener('click',()=>{if(shotBusy||!M)return;shotReq=true;});
+function shot(){shotReq=false;shotBusy=true;if(!recOn)drawKu();
+  const k=c2.height<1400?2:1,o=document.createElement('canvas');o.width=c2.width*k;o.height=c2.height*k;const x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c2,0,0,o.width,o.height);
+  const s=KU.s*k;x.font='italic '+(24*s)+'px Georgia,"Times New Roman",serif';x.textBaseline='top';x.shadowColor='#000';x.shadowBlur=8*s;
+  x.fillStyle='rgba(232,236,242,.92)';x.fillText('Samidare',18*s,16*s);
+  x.font=(9.5*s)+'px sans-serif';x.textBaseline='alphabetic';x.fillStyle='rgba(232,236,242,.45)';x.fillText('標高：国土地理院 標高タイルを加工',18*s,o.height-12*s);
+  const d=new Date(),z=n=>String(n).padStart(2,'0'),fn='samidare-'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds())+'.png';
+  o.toBlob(async b=>{try{if(!b)throw new Error('png');await dl.save({filename:fn,data:b});note('静止画を保存しました');}
+    catch(e){if(!(e&&e.code==='declined'))note('静止画を保存できませんでした［'+why(e)+'］');}shotBusy=false;},'image/png');}
 function recUi(on){recOn=on;document.body.classList.toggle('rc',on);rb.classList.toggle('on',on);
   if(on){recT0=performance.now();const tick=()=>{const s=Math.floor((performance.now()-recT0)/1000);
       rb.textContent='■ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(s>=240)recStop();};tick();recIv=setInterval(tick,500);}
@@ -450,19 +520,19 @@ rb.addEventListener('click',async()=>{if(recBusy)return;if(recOn){recStop();retu
   if(!ok){try{if(window.MediaRecorder&&c2.captureStream){mrStart();ok=true;}}catch(_){ok=false;}}
   recBusy=false;if(ok)recUi(true);else recMsg('録画不可');});
 (async function(){
-  if(!(window.VideoEncoder&&window.Mp4Muxer)&&!(window.MediaRecorder&&c2.captureStream))return;
+  const canRec=(window.VideoEncoder&&window.Mp4Muxer)||(window.MediaRecorder&&c2.captureStream);
   const own=/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)||location.protocol==='file:';
   for(let i=0;i<(own?2:20)&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,300));
   if(window.claude&&window.claude.use){try{dl=await window.claude.use('downloads');}catch(_){dl=null;}}
   else if(own)dl={save:async({filename,data})=>{const u=URL.createObjectURL(data),a=document.createElement('a');
     a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return {status:'saved'};}};
-  if(dl)rb.hidden=false;})();
-hintTm=setTimeout(()=>{document.getElementById('hint').style.opacity=0;},20000);
+  if(dl){pb.hidden=false;if(canRec)rb.hidden=false;}})();
+hintTm=setTimeout(()=>{document.getElementById('hint').style.opacity=0;},14000);
 let last=performance.now(),tt=0;
 function frame(){
   const pn=performance.now(),dt=Math.min((pn-last)/1000,.1);last=pn;tt+=dt;
   ema+=(dt*1000-ema)*.05;if(!LQ&&!recOn&&tt>5){if(ema>32){if(++slowN>100){LQ=true;resize();}}else slowN=0;}
-  if(!M&&DEM)buildM(DEM);if(M){drawM(tt,dt);audioTick();if(recOn){drawKu();wcFrame();}}requestAnimationFrame(frame);
+  if(!M&&DEM)buildM(DEM);if(M){drawM(tt,dt);audioTick();if(recOn){drawKu();wcFrame();}if(shotReq)shot();}requestAnimationFrame(frame);
 }
 // 標高は dem.json に base64 で入れてある（16ビット・リトルエンディアン）
 async function loadDem(){const j=await (await fetch('dem.json')).json(),s=atob(j.b64),n=s.length,u=new Uint8Array(n);
